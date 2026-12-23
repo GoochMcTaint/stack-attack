@@ -1,0 +1,63 @@
+// Earning collectibles: what a player has done so far, and which items that unlocks.
+// No graphics or storage here. The client saves the progress object after every change.
+import { ITEMS } from './items.js';
+import { who } from './roster.js';
+
+const LEVELS = ['easy', 'medium', 'hard'];
+const rank = (l) => LEVELS.indexOf(l);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+// wins: "rival|level" -> count. runs: finished adventures as "hero|level|flawless". got: item ids, kept for good
+// even if an item's conditions change later.
+export function cleanProgress(v) {
+  const o = v && typeof v === 'object' ? v : {}, wins = {};
+  for (const [k, n] of Object.entries(o.wins || {})) if (rank(k.split('|')[1]) >= 0 && num(n)) wins[k] = num(n);
+  const list = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string'))] : []);
+  return { wins, runs: list(o.runs).filter((r) => rank(r.split('|')[1]) >= 0), tutorial: o.tutorial === true, chain: num(o.chain), combo: num(o.combo), score: num(o.score), got: list(o.got).filter((id) => ITEMS.some((k) => k.id === id)) };
+}
+
+// What happened. Best chain, combo and score count from any finished battle, won or lost.
+export function battleDone(p, { won, rival, level, stats }) {
+  p.chain = Math.max(p.chain, stats.bestChain); p.combo = Math.max(p.combo, stats.bestCombo); p.score = Math.max(p.score, stats.score);
+  if (won && rank(level) >= 0) p.wins[`${rival}|${level}`] = (p.wins[`${rival}|${level}`] || 0) + 1;
+}
+export function adventureDone(p, { hero, level, flawless }) {
+  const key = `${hero}|${level}|${flawless ? 'yes' : 'no'}`;
+  if (!p.runs.includes(key)) p.runs.push(key);
+}
+
+// [how far along, how much is needed]
+export function toward(u, p) {
+  if (u.type === 'tutorial') return [p.tutorial ? 1 : 0, 1];
+  if (u.type === 'beat') {
+    let n = 0;
+    for (const [k, v] of Object.entries(p.wins)) { const [r, l] = k.split('|'); if ((!u.rival || u.rival === r) && (!u.level || rank(l) >= rank(u.level))) n += v; }
+    return [n, u.times || 1];
+  }
+  if (u.type === 'adventure') {
+    const fit = p.runs.map((r) => r.split('|')).filter(([h, l, f]) => (!u.hero || u.hero === h) && (!u.level || rank(l) >= rank(u.level)) && (!u.flawless || f === 'yes'));
+    return [new Set(fit.map(([h]) => h)).size, u.heroes || 1];
+  }
+  return [p[u.type], u.n];
+}
+
+export function describe(u) {
+  const on = !u.level ? '' : u.level === 'hard' ? ' on Hard' : ` on ${cap(u.level)} or harder`;
+  switch (u.type) {
+    case 'tutorial': return 'Finish the tutorial';
+    case 'beat': return `Beat ${u.rival ? who(u.rival).name : u.times > 1 ? `${u.times} enemies` : 'an enemy'}${on}${u.rival && u.times > 1 ? ` ${u.times} times` : ''}`;
+    case 'adventure': return `Beat Adventure${u.hero ? ` as ${who(u.hero).name}` : ''}${u.heroes > 1 ? ` as ${u.heroes} different characters` : ''}${on}${u.flawless ? ' without losing a battle' : ''}`;
+    case 'chain': return `Make a ${u.n} chain`;
+    case 'combo': return `Clear ${u.n} blocks at once`;
+    case 'score': return `Score ${u.n.toLocaleString('en-US')} in one battle`;
+  }
+  throw new Error(`unknown unlock ${u.type}`);
+}
+
+// Marks everything now earned, and returns only what is new.
+export function claim(p) {
+  const fresh = ITEMS.filter((k) => { const [have, need] = toward(k.unlock, p); return have >= need && !p.got.includes(k.id); });
+  p.got.push(...fresh.map((k) => k.id));
+  return fresh;
+}

@@ -1,14 +1,15 @@
 // A tiny pixel-art canvas: a grid of flat colors, no smoothing. Shapes are built as parts;
 // each part gets one shade, one highlight (light from the top left) and a dark outline.
 export const SIZE = 40;
+export const HEAD = 12; // extra rows above a character, for tall hats. Row 0 stays the top of the art; hats go negative.
 export const INK = '#1e1728';
 
 export class Pixels {
-  // Taller than wide when there are legs to fit in.
-  constructor(height = SIZE) { this.h = height; this.p = new Array(SIZE * height).fill(null); }
+  // Taller than wide when there are legs to fit in. top: rows of headroom.
+  constructor(height = SIZE, top = 0) { this.h = height; this.top = top; this.p = new Array(SIZE * (height + top)).fill(null); }
   clothe() { this.dress?.(this); } // art calls this once the body is done and before the head
-  get(x, y) { return x >= 0 && y >= 0 && x < SIZE && y < this.h ? this.p[y * SIZE + x] : null; }
-  set(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < SIZE && y < this.h) this.p[y * SIZE + x] = c; }
+  get(x, y) { return x >= 0 && y >= -this.top && x < SIZE && y < this.h ? this.p[(y + this.top) * SIZE + x] : null; }
+  set(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= -this.top && x < SIZE && y < this.h) this.p[(y + this.top) * SIZE + x] = c; }
 
   // cells: a Set of y * 64 + x (coordinates may run off the edge). tones: [base, shade, light].
   part(cells, tones, { outline = INK, shade = true } = {}) {
@@ -40,6 +41,12 @@ export class Pixels {
 
 // ---- shapes: each returns a set of cells ----
 const id = (x, y) => (y + 64) * 256 + x + 64;
+// The whole sprite, headroom included, as a canvas.
+export function toCanvas(p) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = SIZE; c.height = p.h + p.top;
+  p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
+  return c;
+}
 export const oval = (cx, cy, rx, ry) => {
   const s = new Set();
   for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++)

@@ -190,7 +190,7 @@ export const ANCHORS = {
   tango: { head: { x: 14, y: 8, w: 16 }, eyes: [[17, 19]], neck: { x: 19, y: 32, w: 18 } },
   boomer: { head: { x: 20, y: 5, w: 17 }, eyes: [[12, 17], [27, 17]], neck: { x: 20, y: 32, w: 18 } },
   prisma: { head: { x: 18, y: 6, w: 16 }, eyes: [[12, 18], [26, 18]], neck: { x: 20, y: 32, w: 18 } },
-  snaps: { head: { x: 20, y: 9, w: 11 }, hat: { x: 20, y: 3, w: 22, h: 5 }, eyes: [[11, 9], [28, 9]], neck: { x: 20, y: 32, w: 18 } },
+  snaps: { head: { x: 20, y: 9, w: 11 }, hat: { x: 20, y: 3, w: 22, h: 7 }, eyes: [[11, 9], [28, 9]], neck: { x: 20, y: 32, w: 18 } },
   jinx: { head: { x: 20, y: 7, w: 18 }, eyes: [[12, 19], [27, 19]], neck: { x: 20, y: 32, w: 18 } },
 };
 

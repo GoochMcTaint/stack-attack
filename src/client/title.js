@@ -1,6 +1,7 @@
 // Full-screen menu art: title, backdrops behind the other screens, and the VS splash.
 import { who } from '../shared/roster.js';
 import { drawCharacter, walker, TALL } from './characters.js';
+import { HEAD } from './pixels.js';
 import { paintBackdrop, paintPath, wallTile, titleLook, pixelSize } from './backdrop.js';
 import { FONT } from './render.js';
 import { PALETTE } from './blocks.js';
@@ -104,7 +105,7 @@ export class MenuArt {
     const put = (id, step, mood, x, up, size, turn) => {
       const w = 40 * size, h = TALL * size;
       g.fillStyle = '#00000040'; g.fillRect(snap(x - w * 0.3), snap(y - size), w * 0.6, size * 3); g.fillRect(snap(x - w * 0.24), snap(y - size * 2), w * 0.48, size * 5);
-      g.save(); g.translate(snap(x), snap(y - up + size)); if (turn) g.scale(-1, 1); g.drawImage(walker(id, step, mood, id === hero && !turn ? wear : []), -w / 2, -h, w, h); g.restore();
+      g.save(); g.translate(snap(x), snap(y - up + size)); if (turn) g.scale(-1, 1); g.drawImage(walker(id, step, mood, id === hero && !turn ? wear : []), -w / 2, -h - HEAD * size, w, h + HEAD * size); g.restore();
     };
     const blink = (k) => (t * 1000 + k) % 3400 < 130 ? 'blink' : 'normal';
     const since = t - 4, hop = met && !v.calm && since < 0.5 ? Math.abs(Math.sin(since * Math.PI * 4)) * zoom * 5 : 0;

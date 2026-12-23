@@ -141,6 +141,10 @@ Characters are 40 x 40 pixel art in `src/themes/jungle/art.js`, built with the t
 plain so collectibles can be layered on: `ANCHORS` gives each animal's head, eye and neck positions, so one drawing fits
 everybody. The boss has no anchors and wears nothing.
 
-To add an item: list its id, slot and name in `src/shared/items.js`, then draw it under the same id in
-`src/client/wardrobe.js`. It appears in the Collectibles tab, in every battle and to online opponents by itself. Everything
-is unlocked for now; a lock would go in `shelf()` in `src/client/main.js`.
+Sprites have 12 rows of headroom (`HEAD`) for tall hats. To add an item: list its id, slot, name and `unlock` in `src/shared/items.js`, then draw it under the same id in
+`src/client/wardrobe.js`. It appears in the Collectibles tab, in every battle and to online opponents by itself. 
+
+Everything starts locked. `unlock` says what earns an item: beating enemies, finishing Adventure (as someone, on a
+difficulty, without a loss, or with several characters), a chain, a combo, a score, or the tutorial. The choices are listed
+at the top of `items.js`, and the text players see is written from them. Progress is counted in `src/shared/unlocks.js` and
+kept on the player's device; an item once earned stays earned.
