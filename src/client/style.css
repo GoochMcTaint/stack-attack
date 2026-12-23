@@ -74,6 +74,10 @@ input:not([type=range]){width:100%;height:46px;margin:0 0 14px;padding:0 12px;fo
 #powerInfo h3{display:inline-block;margin:0 12px 6px 0;font-size:34px;color:#fff6dc}
 #powerTag{display:inline-block;padding:4px 9px 3px;font-size:19px;line-height:1;color:#fff;background:var(--red);vertical-align:6px}#powerTag.good{background:#2c7a2a}
 #powerAbout{margin:0;font-size:21px}
+/* The player's card, beside the title menu */
+#toProfile{position:absolute;left:calc(100% + 44px);top:0;width:176px;margin:4px;padding:8px 8px 10px;display:grid;justify-items:center;gap:4px;color:var(--text);--b:var(--cream);--d:#c9a95c}
+#toProfile small{font-size:20px;color:var(--red)}#toProfile canvas{width:144px;height:198px;display:block}
+#toProfile b{font-weight:400;font-size:25px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Profile and collectibles */
 #stand{display:grid;grid-template-columns:192px minmax(0,1fr);gap:20px;align-items:center;text-align:left;margin:4px 0 14px}
 #model{width:192px;height:264px;display:block;image-rendering:pixelated}
@@ -124,6 +128,7 @@ dl{margin:8px 0 16px;display:grid;gap:4px;text-align:left}
 dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:3px dotted #d9c48d;padding-bottom:3px}
 dt,dd{margin:0}dd{text-align:right}
 @media(max-width:560px){#keys{grid-template-columns:minmax(0,1fr)}#chosen{grid-template-columns:120px minmax(0,1fr);gap:12px}.cast canvas,#coach{top:62px;grid-template-columns:60px minmax(0,1fr);gap:8px;padding:11px 13px 8px 10px}#coachFace{width:60px;margin-bottom:-4px}#coachSay{font-size:19px;margin-bottom:6px}#coachDo{font-size:20px;margin-bottom:4px}}
+@media(max-width:799px){#panel section#title{width:min(372px,100%);padding-right:136px}#toProfile{left:auto;right:0;width:120px;padding:6px 4px 8px}#toProfile canvas{width:96px;height:132px}#toProfile b{font-size:21px}#toProfile small{font-size:18px}}
 @media(max-width:699px){#stand{grid-template-columns:96px minmax(0,1fr);gap:14px;margin-bottom:10px}#model{width:96px;height:132px}#stand h3{font-size:28px}#stand p{font-size:19px;line-height:1.2}#picker{grid-template-columns:52px 176px 52px;gap:14px}#thisItem{height:184px}.seg.four{grid-template-columns:1.05fr .7fr .95fr 1.3fr}.seg.four button{font-size:16px}
 #panel section#powers{grid-template-columns:minmax(0,1fr);gap:14px;padding:0}#powers h2{font-size:40px}#powerGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:0 6px}#powerGrid button{height:104px}#powerGrid canvas{width:46px;height:48px;margin-top:-18px}#powerGrid button>span{font-size:15px;left:6px;right:6px}#powerGrid #powersBack{font-size:24px}
 #powerFrame{height:122px}#powerArt{width:92px;height:96px}#powerInfo>div:last-child{min-height:172px;padding:10px 14px}#powerAbout{font-size:20px}#powerHow{font-size:19px}#powerInfo{gap:10px}
@@ -131,6 +136,6 @@ dt,dd{margin:0}dd{text-align:right}
 #panel section.bare{top:40%}}
 @media(max-height:720px) and (min-width:700px){#panel section.bare{top:42%}button.big{min-height:42px;font-size:28px;margin-bottom:18px}}
 @media(max-height:480px) and (orientation:landscape){#meet h2{font-size:30px;margin:0}#meet #rivalName{font-size:22px}#meet #rivalBio{display:none}#panel section#ladder{padding:0}
-#panel section.bare{top:0;margin:auto 5% auto auto;width:36%;padding:0}button.big{min-height:36px;font-size:25px;margin-bottom:17px}
+#panel section.bare{top:0;margin:auto 5% auto auto;width:36%;padding:0}#panel section#title{margin-right:2%;width:min(330px,42%);padding-right:120px}#toProfile{left:auto;right:0;width:108px;padding:4px}#toProfile canvas{width:96px;height:132px}#toProfile b{font-size:20px}#toProfile small{font-size:17px}button.big{min-height:36px;font-size:25px;margin-bottom:17px}
 #coach{left:auto;right:8px;top:8px;transform:none;width:min(300px,38%);grid-template-columns:minmax(0,1fr)}#coachFace{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

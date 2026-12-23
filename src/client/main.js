@@ -62,6 +62,7 @@ export function createApp() {
     for (const s of $('panel').children) s.hidden = s.id !== id;
     if (!id) { document.activeElement?.blur(); return; }
     $('panel').scrollTop = 0;
+    if (id === 'title') $('meName').textContent = myName();
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
     const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find((b) => b.offsetParent);
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
@@ -91,6 +92,8 @@ export function createApp() {
 
   // ---- profile and collectibles ------------------------------------------
   // The figure in the middle is the real sprite, dressed, so every change shows at once.
+  // A name the player typed wins, then their Steam name, then plain "Player".
+  const myName = () => { const n = load('name', ''); return (n && n !== 'Player' ? n : globalThis.desktop?.steamName || 'Player').trim().slice(0, 16); };
   let page = 'me', cheer = 0, slot = SLOTS[0][0];
   const icons38 = Object.fromEntries(ITEMS.map((k) => [k.id, itemIcon(k.id)]));
   const shelf = () => [null, ...ITEMS.filter((k) => k.slot === slot)]; // null: nothing in this slot
@@ -121,13 +124,13 @@ export function createApp() {
   $('slots').replaceChildren(...SLOTS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.slot = id; b.textContent = name; b.onclick = () => { slot = id; paintProfile(); }; return b; }));
   $('prevItem').onclick = () => browse(-1); $('nextItem').onclick = $('thisItem').onclick = () => browse(1);
   for (const b of all('[data-tab]')) b.onclick = () => { page = b.dataset.tab; paintProfile(); };
-  function drawModel(now) {
-    const g = $('model').getContext('2d'), c = who(mine).theme, happy = now - cheer < 900, hop = happy && !view.calm ? Math.round(Math.abs(Math.sin((now - cheer) / 900 * Math.PI * 3)) * 5) : 0, bob = view.calm || happy ? 0 : Math.floor(now / 480) % 2;
+  function drawModel(now, id = 'model') {
+    const g = $(id).getContext('2d'), c = who(mine).theme, happy = now - cheer < 900, hop = happy && !view.calm ? Math.round(Math.abs(Math.sin((now - cheer) / 900 * Math.PI * 3)) * 5) : 0, bob = view.calm || happy ? 0 : Math.floor(now / 480) % 2;
     g.clearRect(0, 0, 48, 66); g.fillStyle = c.frame[1]; g.fillRect(4, 60, 40, 6); g.fillStyle = c.frame[0]; g.fillRect(4, 59, 40, 4); g.fillStyle = '#00000030'; g.fillRect(12, 59, 24, 2);
     g.drawImage(walker(mine, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', wear), 4, 3 - hop - bob);
   }
-  $('toProfile').onclick = () => { page = 'me'; $('myName').value = load('name', '') || 'Player'; paintProfile(); show('profile'); };
-  $('myName').onchange = () => { const n = $('myName').value.trim() || 'Player'; $('myName').value = n; save('name', n); };
+  $('toProfile').onclick = () => { page = 'me'; $('myName').value = myName(); paintProfile(); show('profile'); };
+  $('myName').onchange = () => { const n = $('myName').value.trim(); save('name', n); $('myName').value = myName(); };
 
   function copy(src) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; }
 
@@ -190,7 +193,7 @@ export function createApp() {
 
   function lobby() {
     show('lobby'); app.mode = 'menu';
-    $('nick').value = load('name', '') || 'Player';
+    $('nick').value = myName();
     $('hostHere').hidden = !globalThis.desktop;
     if (online?.ready) { connected(); return; }
     $('connected').hidden = true; $('address').hidden = onPage;
@@ -214,7 +217,7 @@ export function createApp() {
     }
     const make = (o) => (room ? new RoomClient(room, o) : new OnlineClient(url, o));
     try {
-      client = online = make({ token: load('token', null), name: load('name', 'Player'), on: {
+      client = online = make({ token: load('token', null), name: myName(), on: {
         welcome: (m) => { client.ready = true; if (!room) { net.url = url; save('token', m.token); save('server', url); } if (app.screen === 'lobby') connected(); },
         lobbies: paintLobbies,
         lobby: (code) => { $('bigCode').textContent = code; $('waitText').textContent = 'Give this code to a friend, or wait for someone to pick your lobby.'; },
@@ -242,7 +245,7 @@ export function createApp() {
       return b;
     }));
   }
-  const rename = () => { const n = $('nick').value.trim() || 'Player'; if (n === load('name', 'Player')) return; save('name', n); connect(net.url); };
+  const rename = () => { const n = $('nick').value.trim(), was = myName(); if (n === was) return; save('name', n); $('nick').value = myName(); if (myName() !== was) connect(net.url); };
   $('nick').onchange = rename;
   $('address').onsubmit = (e) => { e.preventDefault(); const u = address($('server').value); if (u) connect(u); };
   $('hostHere').onclick = async () => {
@@ -590,7 +593,7 @@ export function createApp() {
       if (t > 4) beginBattle();
     } else if (app.screen === 'powers') art.wall();
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
-    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu', 'bye', 'options'].includes(app.screen)) art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu'].includes(app.screen));
+    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu', 'bye', 'options'].includes(app.screen)) { if (app.screen === 'title') drawModel(now, 'meArt'); art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu'].includes(app.screen)); }
     else if (app.screen === 'ladder') walk(now);
     else art.home(app.screen === 'select' ? rival : hero);
     if (app.screen === 'profile') drawModel(now);

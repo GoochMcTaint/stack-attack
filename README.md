@@ -43,7 +43,7 @@ Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewh
 | `server/` | Match server: lobbies, ratings, skill-based queue, rooms (`hub.js` is the core) |
 | `headless/cli.js` | Terminal runner |
 | `deploy/` | Builds the one-file installer for a hosted server |
-| `desktop/main.cjs` | Desktop window |
+| `desktop/main.cjs`, `steam.cjs` | Desktop window, and the player's Steam display name |
 | `debug/` | Phone buttons and test tools. Debug builds only |
 
 ## Clear timing

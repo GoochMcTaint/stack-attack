@@ -2,6 +2,7 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const os = require('node:os');
 const path = require('node:path');
+const { steamName } = require('./steam.cjs');
 
 let server = null;
 // "Host on this computer": runs the match server inside the game.
@@ -24,7 +25,7 @@ app.whenReady().then(() => {
   const full = process.argv.includes('--fullscreen') || process.env.SteamDeck === '1' || process.env.XDG_CURRENT_DESKTOP === 'gamescope';
   const win = new BrowserWindow({
     width: 1280, height: 900, minWidth: 480, minHeight: 560, backgroundColor: '#0b5f78', title: 'Stack Attack', fullscreen: full, icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [`--player-name=${encodeURIComponent(steamName())}`] },
   });
   const page = process.argv.includes('--debug') ? 'stack-attack-debug.html' : 'stack-attack.html';
   const remote = process.env.STACK_ATTACK_SERVER;
