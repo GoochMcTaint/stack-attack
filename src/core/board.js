@@ -24,7 +24,8 @@ export class Board {
     this.held = null; // index into POWERS
     this.launch = null; // set for one tick when a power-up is aimed at the rival
     this.hits = []; // rival power-ups on their way: { kind, at }
-    this.freeze = 0; this.surge = 0; // ticks left
+    this.freeze = 0; this.surge = 0; this.gray = 0; // ticks left
+    this.ball = null; // pinball: { x, y, vx, vy, t, left, fade }
     this.nextVine = 1;
     this.push = 0; // rows earned by the chain in progress
     this.pushOut = 0; // set for one tick when a shove is sent
@@ -122,6 +123,8 @@ export class Board {
     this.launch = null; this.pushOut = 0;
     this.takeHits();
     this.input(bits & C.BTN_MASK);
+    if (this.gray > 0) this.gray--;
+    if (this.ball) this.moveBall();
     this.timers();
     this.gravity();
     this.matches();
@@ -192,6 +195,7 @@ export class Board {
     if (this.held === null) return;
     const kind = this.held, name = C.POWERS[kind];
     if (name === 'bomb') { if (!this.bomb()) return; } // nothing to blow up yet: keep it
+    else if (name === 'pinball') { if (!this.dropBall()) return; } // one at a time
     else { this.launch = kind; this.events.push({ type: 'launch', kind }); }
     this.held = null;
   }
@@ -212,6 +216,7 @@ export class Board {
       if (name === 'freeze') this.freeze = C.FREEZE_TICKS;
       if (name === 'surge') { this.surge = C.SURGE_TICKS; this.stop = 0; }
       if (name === 'scramble') this.scramble();
+      if (name === 'colorblind') this.gray = C.COLORBLIND_TICKS;
       this.events.push({ type: 'hit', kind });
     }
   }
@@ -277,6 +282,49 @@ export class Board {
     if (stone.length) this.breakStone(stone);
     this.events.push({ type: 'bomb', ...best });
     return true;
+  }
+
+  dropBall() {
+    if (this.ball) return false;
+    const U = C.BALL_UNIT, side = this.powerRng.int(2) ? 1 : -1;
+    this.ball = { x: (1 + this.powerRng.int(COLS - 2)) * U + U / 2, y: ROWS * U, vx: side * (90 + this.powerRng.int(60)), vy: -220, t: C.PINBALL_TICKS, left: C.PINBALL_BLOCKS, fade: 0 };
+    this.events.push({ type: 'ball' });
+    return true;
+  }
+
+  // Falls, and springs off whatever it lands on. Every resting block it touches breaks.
+  moveBall() {
+    const b = this.ball, U = C.BALL_UNIT, R = C.BALL_RADIUS, pr = this.powerRng;
+    if (b.fade && --b.fade === 0) { this.ball = null; return; }
+    const at = (x, y) => { const k = this.grid[Math.floor(y / U)]?.[Math.floor(x / U)]; return k && k.s === IDLE ? k : null; };
+    b.vy = Math.max(-440, b.vy - 22);
+    let nx = b.x + b.vx;
+    if (nx < R || nx > COLS * U - R) { b.vx = -b.vx; nx = b.x; this.events.push({ type: 'ping' }); }
+    else { const k = at(nx + Math.sign(b.vx) * R, b.y); if (k) { this.smash(k); b.vx = -b.vx; nx = b.x; } }
+    b.x = nx;
+    let ny = b.y + b.vy;
+    const edge = ny + Math.sign(b.vy) * R, k = at(b.x, edge) || at(b.x - R * 0.6, edge) || at(b.x + R * 0.6, edge);
+    if (k || ny < R) {
+      if (k) this.smash(k); else this.events.push({ type: 'ping' });
+      if (b.vy < 0) { b.vy = 290 + pr.int(90); b.vx = (pr.int(10) < 3 ? -1 : 1) * Math.sign(b.vx) * (90 + pr.int(90)); } else b.vy = -Math.floor(b.vy / 2);
+      ny = b.y;
+    }
+    b.y = ny;
+    if (at(b.x, b.y)) { b.y += 300; b.vy = Math.max(b.vy, 200); } // the stack rose into it: pushed back out
+    if (b.t > 0) b.t--;
+    if (!b.fade && (b.t === 0 || b.left === 0)) { b.fade = C.PINBALL_FADE; this.events.push({ type: 'ballend' }); }
+  }
+  smash(k) {
+    const b = this.ball;
+    this.events.push({ type: 'ping', hit: true });
+    if (b.fade || b.t === 0 || b.left === 0 || k.v) return; // vines hold, and a fading ball only bounces
+    b.left--;
+    if (k.g) return this.breakStone([k]);
+    if (k.c >= C.POWER_BASE && this.held === null) { // knocks a power-up loose for you
+      this.held = k.c - C.POWER_BASE;
+      for (let y = 0; y < H; y++) { const x = this.grid[y].indexOf(k); if (x >= 0) this.events.push({ type: 'collect', x, y, kind: this.held, kept: true }); }
+    }
+    k.s = CLEAR; k.t = 16; k.p = 10; k.i = 0; k.link = 1; k.bomb = true;
   }
 
   // ---- simulation --------------------------------------------------------
@@ -498,6 +546,7 @@ export class Board {
     this.grid.unshift(this.nextRow.map((c) => this.block(c)));
     for (const p of this.pieces) p.y++;
     this.rowsRisen++;
+    if (this.ball) this.ball.y += C.BALL_UNIT;
     this.cursor.y++;
     this.clampCursor();
     this.nextRow = this.makeRow();
@@ -534,7 +583,8 @@ export class Board {
     }
     for (const v of [this.cursor.x, this.cursor.y, this.cursor.vertical, this.riseAcc, this.topTimer,
       this.stop, this.raising, this.chain, this.points, this.rng.s, this.garbageRng.s, this.incoming.length, this.dead, this.repeat,
-      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn]) add(v);
+      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn, this.gray]) add(v);
+    if (this.ball) for (const v of Object.values(this.ball)) add(v);
     return h;
   }
 }

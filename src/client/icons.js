@@ -1,5 +1,5 @@
 // Pixel-art power-up tiles for the Powers page: the same symbols as in battle, 23 x 24.
-import { Pixels, INK, SIZE, oval, rect } from './pixels.js';
+import { Pixels, INK, SIZE, oval, rect, both } from './pixels.js';
 
 const turn = (rows) => [...rows].reverse().map((r) => [...r].reverse().join(''));
 const FLAKE = ['.......k.......', '.....k.k.k.....', '......kkk......', '.k.k...k...k.k.', '..kk...k...kk..', '.kkkk..k..kkkk.', '....kk.k.kk....', '.....kkkkk.....'];
@@ -15,6 +15,14 @@ const DRAW = [
   (p, x, y) => p.stamp(x, y, [...SPIN, ...Array(3).fill('.'), ...turn(SPIN)], {}),
   (p, x, y) => p.stamp(x, y, [...UP, ...UP], {}),
   (p, x, y) => p.stamp(x, y, VINE, {}),
+  (p, x, y) => { // half and half
+    const flat = { outline: null, shade: false };
+    p.part(oval(x + 7, y + 7, 7, 7), [INK], flat); p.part(both(oval(x + 7, y + 7, 5, 5), rect(x, y, 7, 15)), ['#fffdf6'], flat);
+  },
+  (p, x, y) => { // a steel ball and the bounces behind it
+    p.part(oval(x + 9, y + 5, 4.6, 4.6), ['#8d93a6', '#5b6072', '#c9cfdd'], { outline: INK }); p.stamp(x + 6, y + 2, ['.ww', 'ww.', 'w..'], { w: '#ffffff' });
+    for (const [a, b, n] of [[4, 11, 2], [1, 13, 2], [0, 9, 2]]) p.part(rect(x + a, y + b, n, n), [INK], { outline: null, shade: false });
+  },
 ];
 export function pixelPower(kind) {
   const p = new Pixels(), flat = { outline: null, shade: false };

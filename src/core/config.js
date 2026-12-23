@@ -69,7 +69,7 @@ export const DAS_REPEAT = 2;
 
 // Power-ups arrive as special blocks in the rising rows. A match beside one collects it.
 // In the grid their color is POWER_BASE + their place in this list; they never match each other.
-export const POWERS = ['freeze', 'bomb', 'scramble', 'surge', 'vine'];
+export const POWERS = ['freeze', 'bomb', 'scramble', 'surge', 'vine', 'colorblind', 'pinball'];
 export const POWER_BASE = 10;
 export const POWER_ROWS = [2, 4]; // a power-up arrives every 1 to 3 new rows
 export const POWER_FLIGHT_TICKS = 30; // from pressing the button to hitting the rival: a warning
@@ -81,6 +81,13 @@ export const SURGE_TICKS = 300; // 5 seconds
 export const SURGE_SPEED = 1.2;
 export const SURGE_ROW_TICKS = 97;
 export const BOMB_FUSE_TICKS = 42;
+export const COLORBLIND_TICKS = 360; // 6 seconds
+// Pinball: whichever runs out first, then it fades. Positions are whole numbers, BALL_UNIT to a block.
+export const PINBALL_TICKS = 300; // 5 seconds
+export const PINBALL_BLOCKS = 10;
+export const PINBALL_FADE = 48;
+export const BALL_UNIT = 1024;
+export const BALL_RADIUS = 370;
 
 // Input is one bitmask per tick: small, replayable and network friendly.
 export const BTN = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, SWAP: 16, ROTATE: 32, RAISE: 64, POWER: 128 };

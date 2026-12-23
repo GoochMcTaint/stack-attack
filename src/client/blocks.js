@@ -21,6 +21,13 @@ function tile(r, w, h, base, dark, light) {
 const stamp = (r, x, y, rows, key) => rows.forEach((row, j) => [...row].forEach((k, i) => { if (key[k]) r(x + i, y + j, 1, 1, key[k]); }));
 const face = (c, mood) => FACES[c].face.map((row, i) => FACES[c][mood]?.[i] || row);
 
+// Colorblind: one gray tile for all four, and faces in shades of gray.
+const GRAY = { base: '#a3a3a8', dark: '#5c5c64', light: '#d2d2d6' };
+const toGray = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), v = Math.round(r * 0.3 + g * 0.55 + b * 0.15); return `rgb(${v},${v},${v})`; };
+const drawGray = (c, mood) => art(TILE, TILE, (r) => {
+  tile(r, TILE, TILE, GRAY.base, GRAY.dark, GRAY.light);
+  stamp(r, 1, 2, face(c, mood), Object.fromEntries(Object.entries(FACES[c].key).map(([k, v]) => [k, toGray(v)])));
+});
 const drawBlock = (c, mood) => art(TILE, TILE, (r) => {
   const p = PALETTE[c];
   if (mood === 'happy') tile(r, TILE, TILE, p.light, p.base, '#fffbe8'); else tile(r, TILE, TILE, p.base, p.dark, p.light);
@@ -32,6 +39,8 @@ const ICONS = [ // 10 x 10, same order as POWERS in config.js
   ['...kkkk.k.', '..kkkkkkk.', '.kk...kkk.', '.k...kkkk.', '..........', '..........', '.kkkk...k.', '.kkk...kk.', '.kkkkkkk..', '.k.kkkk...'],
   ['....kk....', '...kkkk...', '..kkkkkk..', '.kkk..kkk.', '.kk.kk.kk.', '...kkkk...', '..kkkkkk..', '.kkk..kkk.', '.kk....kk.', '..........'],
   ['.....kk...', '.kk..k....', 'kkkkkk....', '.kk.kk.kk.', '....kkkkkk', '.kk.kk.kk.', 'kkkkk.....', '.kk.kk....', '.....kk...', '......k...'],
+  ['...kkkk...', '.kk..kkkk.', '.k...kkkk.', 'k....kkkkk', 'k....kkkkk', 'k....kkkkk', 'k....kkkkk', '.k...kkkk.', '.kk..kkkk.', '...kkkk...'],
+  ['.....kkkk.', '....kwwkkk', '....kwkkkk', '....kkkkkk', '....kkkkkk', '.....kkkk.', 'k.........', '...k......', '.k........', '..........'],
 ];
 const drawPower = (kind) => art(TILE, TILE, (r) => { // black and white on purpose: it should never look like it matches a block
   tile(r, TILE, TILE, '#2a2838', '#0f0e16', '#57536e');
@@ -74,6 +83,7 @@ export class Sprites {
     return c;
   }
   block(color, scared) { return color >= 10 ? this.make(`p${color}`, 1, 1, () => drawPower(color - 10)) : this.make(`b${color}${scared}`, 1, 1, () => drawBlock(color, scared ? 'scared' : 'normal')); }
+  gray(color, mood) { return color >= 10 ? this.block(color) : this.make(`g${color}${mood}`, 1, 1, () => drawGray(color, mood)); }
   happy(color) { return this.make(`h${color}`, 1, 1, () => drawBlock(color, 'happy')); }
   stone(w, h) { return this.make(`s${w}x${h}`, w, h, () => drawStone(w, h)); }
   icon(kind) { return this.make(`i${kind}`, 1, 1, () => pixelPower(kind)); } // the detailed one, for large sizes

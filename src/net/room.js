@@ -2,12 +2,13 @@ import { LockstepSession } from './lockstep.js';
 import { TIMINGS, RULES, BTN_MASK } from '../core/config.js';
 import { PROTOCOL } from './protocol.js';
 import { isPlayable } from '../shared/roster.js';
+import { cleanWear } from '../shared/items.js';
 
 // Player-to-player lobbies for the claude.ai page, where there is no match server to reach.
 // Everyone with the page open shares a "room"; each player publishes one small object there
 // (their presence) and the newest copy always arrives. Same methods and callbacks as OnlineClient.
-//   l: open lobby { code, name, char }        j: asking to join { to, code, name, char, ok }
-//   o: host's answer { to, code }             m: match { to, code, seed, delay, chars, names, timing }
+//   l: open lobby { code, name, char, wear }        j: asking to join { to, code, name, char, wear, ok }
+//   o: host's answer { to, code }             m: match { to, code, seed, delay, chars, wear, names, timing }
 //   g: game { id, a: frames received, s: first frame, i: inputs in hex, h: [tick, hash], left }
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const random = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -25,20 +26,20 @@ export class RoomClient {
   say(patch) { this.room.presence(patch).catch(() => {}); }
 
   browse() { this.shown = ''; this.look(); }
-  openLobby(char) {
+  openLobby(char, wear = []) {
     this.leave();
-    this.code = Array.from({ length: 4 }, () => LETTERS[random(LETTERS.length)]).join(''); this.char = char;
-    this.say({ l: { v: PROTOCOL, code: this.code, name: this.name, char } });
+    this.code = Array.from({ length: 4 }, () => LETTERS[random(LETTERS.length)]).join(''); this.char = char; this.wear = cleanWear(wear);
+    this.say({ l: { v: PROTOCOL, code: this.code, name: this.name, char, wear: this.wear } });
     this.on.lobby?.(this.code);
   }
-  join(code, char) {
+  join(code, char, wear = []) {
     code = String(code).trim().toUpperCase();
     const host = this.others().find((p) => p.presence.l?.code === code);
     if (!host) return this.on.error?.('No open lobby has that code. Your friend needs this page open with their lobby waiting.');
     if (host.presence.l.v !== PROTOCOL) return this.on.error?.('One of you has an older version open. Reload the page on both devices.');
     this.leave();
-    this.join_ = { to: host.peer, code, char, since: this.now() };
-    this.say({ j: { to: host.peer, code, name: this.name, char, ok: false } });
+    this.join_ = { to: host.peer, code, char, wear: cleanWear(wear), since: this.now() };
+    this.say({ j: { to: host.peer, code, name: this.name, char, wear: this.join_.wear, ok: false } });
     this.on.joining?.();
   }
   leave() { this.code = this.join_ = this.guest = null; this.say({ l: null, j: null, o: null }); }
@@ -88,7 +89,7 @@ export class RoomClient {
     const m = {
       to: p.peer, code: this.code, seed: random(2 ** 31), timing: RULES.timing,
       delay: Math.max(6, Math.min(24, Math.ceil(oneWay * 0.06) + 3)), // enough ticks to hide the trip
-      chars: [this.char, j.char], names: [this.name, text(j.name, 16)],
+      chars: [this.char, j.char], wear: [this.wear, cleanWear(j.wear)], names: [this.name, text(j.name, 16)],
     };
     this.say({ m, l: null, o: null });
     this.begin(0, p.peer, m);
@@ -96,7 +97,7 @@ export class RoomClient {
   asGuest(host) {
     const w = this.join_, h = host?.presence;
     if (h?.m?.to === this.me && h.m.code === w.code) return this.begin(1, w.to, h.m);
-    if (h?.o?.to === this.me && h.o.code === w.code && !w.ok) { w.ok = true; return this.say({ j: { to: w.to, code: w.code, name: this.name, char: w.char, ok: true } }); }
+    if (h?.o?.to === this.me && h.o.code === w.code && !w.ok) { w.ok = true; return this.say({ j: { to: w.to, code: w.code, name: this.name, char: w.char, wear: w.wear, ok: true } }); }
     const filled = !h || h.l?.code !== w.code;
     if (filled || this.now() - w.since > JOIN_WAIT) { this.leave(); this.on.error?.(filled ? 'That lobby is no longer open.' : 'That player did not answer.'); }
   }
@@ -111,7 +112,7 @@ export class RoomClient {
     for (const b of this.session.match.boards) b.T = TIMINGS[m.timing] || TIMINGS.classic;
     if (side) this.say({ j: null });
     this.publish();
-    this.on.start?.(this.session, { side, rated: false, chars: m.chars.map((c) => (isPlayable(c) ? c : 'pip')), opponent: text(m.names[1 - side], 16) });
+    this.on.start?.(this.session, { side, rated: false, chars: m.chars.map((c) => (isPlayable(c) ? c : 'pip')), wear: [0, 1].map((i) => cleanWear(m.wear?.[i])), opponent: text(m.names[1 - side], 16) });
   }
   publish() {
     const g = this.game;

@@ -2,6 +2,7 @@ import { Matchmaker } from './matchmaking.js';
 import { RatingStore, rate } from './ratings.js';
 import { Room } from './room.js';
 import { isPlayable } from '../src/shared/roster.js';
+import { cleanWear } from '../src/shared/items.js';
 import { PROTOCOL } from '../src/net/protocol.js';
 
 const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O
@@ -42,7 +43,7 @@ export class Hub {
     if (m.t === 'leave') return this.idle(c);
     // Everything below puts the player in line for a match, so a character is required.
     if (!isPlayable(m.char)) return c.send({ t: 'error', text: 'Pick a character first.' });
-    c.char = m.char;
+    c.char = m.char; c.wear = cleanWear(m.wear);
     if (m.t === 'open') {
       this.idle(c);
       do c.code = Array.from({ length: 4 }, () => CODE[random(CODE.length)]).join(''); while (this.lobbies.has(c.code));
@@ -97,7 +98,7 @@ export class Hub {
     pair.forEach((c, i) => {
       c.room = room; c.side = i;
       const foe = pair[1 - i].player;
-      c.send({ t: 'start', seed, side: i, rated, chars: [a.char, b.char], opponent: foe.name, opponentRating: foe.rating });
+      c.send({ t: 'start', seed, side: i, rated, chars: [a.char, b.char], wear: [a.wear, b.wear], opponent: foe.name, opponentRating: foe.rating });
     });
   }
 

@@ -86,7 +86,7 @@ export class MenuArt {
   }
 
   // Walking to the next rival. t: seconds since setting off. Returns { steps, met }.
-  journey({ hero, rival, boss }, t) {
+  journey({ hero, rival, boss, wear = [] }, t) {
     const v = this.view, { g, W, H, dpr } = v, look = who(rival).theme, wide = W > H, low = H < 480;
     const y = Math.round(H * (low ? 0.8 : wide ? 0.72 : 0.62)), key = `${rival}|${W}x${H}`;
     if (this.path?.key !== key) this.path = { key, ...paintPath(W, H, look, y) };
@@ -104,7 +104,7 @@ export class MenuArt {
     const put = (id, step, mood, x, up, size, turn) => {
       const w = 40 * size, h = TALL * size;
       g.fillStyle = '#00000040'; g.fillRect(snap(x - w * 0.3), snap(y - size), w * 0.6, size * 3); g.fillRect(snap(x - w * 0.24), snap(y - size * 2), w * 0.48, size * 5);
-      g.save(); g.translate(snap(x), snap(y - up + size)); if (turn) g.scale(-1, 1); g.drawImage(walker(id, step, mood), -w / 2, -h, w, h); g.restore();
+      g.save(); g.translate(snap(x), snap(y - up + size)); if (turn) g.scale(-1, 1); g.drawImage(walker(id, step, mood, id === hero && !turn ? wear : []), -w / 2, -h, w, h); g.restore();
     };
     const blink = (k) => (t * 1000 + k) % 3400 < 130 ? 'blink' : 'normal';
     const since = t - 4, hop = met && !v.calm && since < 0.5 ? Math.abs(Math.sin(since * Math.PI * 4)) * zoom * 5 : 0;
@@ -119,7 +119,7 @@ export class MenuArt {
   }
 
   // Before a battle. t: seconds since it opened.
-  splash({ left, right, names, heading, line }, t) {
+  splash({ left, right, names, heading, line, wear = [] }, t) {
     const v = this.view, { g, W, H } = v, k = v.calm ? 1 : ease(t * 2.4), tall = W < H;
     const half = (flip) => { g.beginPath(); if (tall) { g.moveTo(0, flip ? H : 0); g.lineTo(W, flip ? H : 0); g.lineTo(W, H * 0.44); g.lineTo(0, H * 0.56); } else { g.moveTo(flip ? W : 0, 0); g.lineTo(flip ? W : 0, H); g.lineTo(W * 0.44, H); g.lineTo(W * 0.56, 0); } g.closePath(); };
     // On a phone the rival is above; on a wide screen, to the right.
@@ -133,7 +133,7 @@ export class MenuArt {
     for (const [id, , flip, x, y, face] of sides) {
       g.save(); half(flip); g.clip(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.halves.get(`${id}${flip}${v.canvas.width}x${v.canvas.height}`), 0, 0); g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
       const z = tall ? Math.min(W * 0.74, H * 0.36) : Math.min(W * 0.4, H * 0.68), slide = (1 - k) * (face > 0 ? -1 : 1) * W * 0.6;
-      drawCharacter(g, id, 'normal', x + slide, y, z, { dpr: v.dpr, flip: face < 0 }); g.restore();
+      drawCharacter(g, id, 'normal', x + slide, y, z, { dpr: v.dpr, flip: face < 0, wear: face > 0 ? wear : [] }); g.restore();
     }
     g.strokeStyle = '#fff6dc'; g.lineWidth = 8; g.beginPath(); if (tall) { g.moveTo(-9, H * 0.56); g.lineTo(W + 9, H * 0.44); } else { g.moveTo(W * 0.44, H + 9); g.lineTo(W * 0.56, -9); } g.stroke();
     for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93, tall ? 34 : 46, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');

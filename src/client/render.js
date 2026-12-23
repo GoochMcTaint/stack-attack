@@ -26,7 +26,7 @@ export class Renderer {
     this.canvas = canvas;
     this.g = canvas.getContext('2d');
     this.insets = { left: 0, right: 0, top: 0, bottom: 0 }; // screen edges to keep clear
-    this.stage = { chars: ['pip', 'jinx'], home: 'pip' }; // by slot: left board, right board
+    this.stage = { chars: ['pip', 'jinx'], home: 'pip', wear: [[], []] }; // by slot: left board, right board
     this.hint = null; // tutorial: { x, y, v } tiles to point at on the player's board
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.side = 0; // the local player's board: always drawn on the left
@@ -38,8 +38,8 @@ export class Renderer {
 
   get tally() { return this.score.tally; } // points that landed since last asked, for sound
   setInsets(i) { Object.assign(this.insets, i); this.layout(); }
-  setStage(chars, home) { this.stage = { chars, home }; this.layout(); }
-  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); }
+  setStage(chars, home, wear = [[], []]) { this.stage = { chars, home, wear }; this.layout(); }
+  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
@@ -128,6 +128,8 @@ export class Renderer {
         if (e.type === 'collect') this.flights.push({ board: i, x: e.x, y: e.y, kind: e.kind, kept: e.kept, t: 0, life: e.kept ? 34 : 46 });
         if (e.type === 'launch') { this.flights.push({ board: i, kind: e.kind, attack: true, t: 0, life: C.POWER_FLIGHT_TICKS }); this.shout[i] = 40; }
         if (e.type === 'hit') { this.banner[i] = { kind: e.kind, t: 0, life: 62 }; this.shake[i] = this.calm ? 0 : 16; }
+        if (e.type === 'ball') { this.banner[i] = { kind: C.POWERS.indexOf('pinball'), t: 0, life: 40 }; this.shout[i] = 40; }
+        if (e.type === 'ping' && e.hit && !this.calm) this.shake[i] = Math.max(this.shake[i], 5);
         if (e.type === 'stuck') { this.tug[i] = 16; this.tugY[i] = e.y; }
         if (e.type === 'free') this.fx[i].push({ kind: 'snip', x: e.x, y: e.y, born, t: 0, life: 40 });
         if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, born, t: 0 }; this.shout[i] = 40; }
@@ -147,6 +149,8 @@ export class Renderer {
         if (e.rows) cards.push({ text: `↑${e.rows}`, color: '#d97a12' });
         cards.forEach((k, n) => this.fx[i].push({ kind: 'card', ...k, x: c.x, y: c.y + n * 1.15, born, t: 0, life: 62 }));
       }
+      const ball = b.ball, tail = this.trail[i];
+      if (ball) { tail.unshift([ball.x, ball.y - b.rowsRisen * C.BALL_UNIT]); tail.length = Math.min(tail.length, 9); } else tail.length = 0;
       this.fx[i] = this.fx[i].filter((f) => ++f.t < f.life);
       if (this.shake[i] > 0) this.shake[i]--;
       if (this.shout[i] > 0) this.shout[i]--;
@@ -235,8 +239,11 @@ export class Renderer {
     if (b.surge > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 1.7) * s * 0.07, Math.cos(this.age * 2.3) * s * 0.09); // rumble
     if (this.shake[i] > 0) g.translate(0, Math.sin(this.shake[i] * 1.9) * Math.min(5, this.shake[i] * 0.35));
     g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip();
+    // Colorblind: gray tiles, flickering back to color at the end.
+    const gray = b.gray > 0 && match.winner === null && (this.calm || b.gray > 42 || Math.floor(b.gray / 6) % 2 === 0);
+    const tileOf = (c, scared) => (gray ? this.sprites.gray(c, scared ? 'scared' : 'normal') : this.sprites.block(c, scared));
     // The next row, dimmed until it arrives.
-    for (let x = 0; x < COLS; x++) g.drawImage(this.sprites.block(b.nextRow[x], false), px(x), py(-1), s, s);
+    for (let x = 0; x < COLS; x++) g.drawImage(tileOf(b.nextRow[x], false), px(x), py(-1), s, s);
     g.fillStyle = '#0b2b33b0'; g.fillRect(w.x, py(-1), bw, s);
 
     const heights = Array.from({ length: COLS }, (_, x) => { let y = ROWS; while (y > 0 && (!b.grid[y - 1][x] || b.grid[y - 1][x].s === FALL)) y--; return y; });
@@ -250,7 +257,7 @@ export class Renderer {
         const left = k.t / C.SCRAMBLE_TICKS, c = k.t > 9 ? (Math.floor(this.age / 3) + x * 3 + y * 5) % 4 : k.c;
         g.save(); g.translate(px(x) + s / 2, py(y) + s / 2);
         if (!this.calm) { g.translate(Math.sin(this.age * 0.5 + y * 2) * s * 0.35 * left, Math.cos(this.age * 0.45 + x * 2) * s * 0.35 * left); g.rotate(left * left * Math.PI * 4 * (x % 2 ? 1 : -1)); }
-        const z = s * (1 - 0.25 * Math.sin(left * Math.PI)); g.drawImage(this.sprites.block(c, true), -z / 2, -z / 2, z, z); g.restore(); continue;
+        const z = s * (1 - 0.25 * Math.sin(left * Math.PI)); g.drawImage(tileOf(c, true), -z / 2, -z / 2, z, z); g.restore(); continue;
       }
       if (k.s === SWAP) { const f = k.t / C.SWAP_TICKS; dx = -k.dx * f; dy = -k.dy * f; }
       if (k.s === FALL) dy = k.t / C.FALL_TICKS;
@@ -266,10 +273,10 @@ export class Renderer {
       else if (k.s === CLEAR) {
         const T = b.T, hold = k.t - (k.p + k.i * T.pop); // flash + face ticks left
         if (hold > T.face) flash = Math.floor(hold / 3) % 2 && !this.calm ? 0.85 : 0.15;
-        else if (T.face) { if (k.c < C.POWER_BASE) sprite = this.sprites.happy(k.c); const near = k.t - k.p; if (near < 5 && !this.calm) sx = sy = 1 + (5 - near) * 0.045; }
+        else if (T.face) { if (k.c < C.POWER_BASE) sprite = gray ? this.sprites.gray(k.c, 'happy') : this.sprites.happy(k.c); const near = k.t - k.p; if (near < 5 && !this.calm) sx = sy = 1 + (5 - near) * 0.045; }
       }
       const X = px(x + dx) + s * (1 - sx) / 2, Y = py(y + dy) + s * (1 - sy); // squash from the base
-      g.drawImage(sprite || this.sprites.block(k.c, !!scared), X, Y, s * sx, s * sy);
+      g.drawImage(sprite || tileOf(k.c, !!scared), X, Y, s * sx, s * sy);
       if (k.c >= C.POWER_BASE && k.s !== CLEAR) { // power-ups glow so they stand out in the stack
         const q = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.age * 0.13);
         g.strokeStyle = '#ffffff'; g.globalAlpha = 0.35 + q * 0.6; g.lineWidth = s * (0.08 + q * 0.1); g.beginPath(); g.rect(X - s * 0.02, Y - s * 0.02, s * 1.04, s * 1.04); g.stroke(); g.globalAlpha = 1;
@@ -289,12 +296,14 @@ export class Renderer {
       if (p.h > 1) g.drawImage(this.sprites.stone(p.w, p.h - 1), px(p.x), Y, p.w * s, (p.h - 1) * s);
       for (let k = 0; k < p.w; k++) {
         const X = px(p.x + k), y = Y + (p.h - 1) * s, since = p.at[k] - p.t;
-        if (since >= 0) { const q = since < 6 && !this.calm ? 0.55 + since * 0.09 : 1; g.drawImage(this.sprites.block(p.colors[k], false), X + s * (1 - q) / 2, y + s * (1 - q) / 2, s * q, s * q); }
+        if (since >= 0) { const q = since < 6 && !this.calm ? 0.55 + since * 0.09 : 1; g.drawImage(tileOf(p.colors[k], false), X + s * (1 - q) / 2, y + s * (1 - q) / 2, s * q, s * q); }
         else g.drawImage(this.sprites.stone(1, 1), X, y, s, s);
       }
     }
     this.vines(b, i, w, py);
+    if (gray) { g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(w.x, w.y, bw, bh); g.restore(); }
     this.effects(b, i, w, px, py);
+    if (b.ball) this.pinball(b, i);
     if (lost) { g.fillStyle = '#0b2b3399'; g.fillRect(w.x, w.y, bw, bh); }
     if (b.topTimer > 0 && b.topTimer % 20 < 10) { g.fillStyle = '#ef5a3c55'; g.fillRect(w.x, w.y, bw, bh); }
 
@@ -342,6 +351,11 @@ export class Renderer {
       if (!this.calm && Math.floor(this.age / 8) % 2) { g.strokeStyle = '#ff5a1f'; g.lineWidth = 6; g.beginPath(); g.roundRect(w.x - 5, w.y - 5, bw + 10, bh + 10, 10); g.stroke(); } // warning light
       box(g, w.x + 4, y, bw - 8, 15, 7, '#5a1c00d8'); box(g, w.x + 6, y + 2, Math.max(10, (bw - 12) * b.surge / C.SURGE_TICKS), 11, 5, '#ff8a1f');
       this.label('Speed up', w.x + bw / 2, y + 8, 13);
+    }
+    if (b.gray > 0 && match.winner === null) {
+      const y = w.y + 4 + (b.stop > 0 ? 17 : 0) + (b.surge > 0 ? 18 : 0);
+      box(g, w.x + 4, y, bw - 8, 15, 2, '#1e1728e0'); box(g, w.x + 6, y + 2, Math.max(4, (bw - 12) * b.gray / C.COLORBLIND_TICKS), 11, 0, '#b9b9c0');
+      this.label('Colorblind', w.x + bw / 2, y + 8, 13);
     }
     const h = i === info.side ? this.hint : null, there = h && h.x === b.cursor.x && h.y === b.cursor.y && !!h.v === b.cursor.vertical;
     g.save(); g.beginPath(); g.rect(w.x - s, w.y - s, bw + s * 2, bh + s * 1.3); g.clip();
@@ -464,6 +478,25 @@ export class Renderer {
     }
   }
 
+  // The steel ball: chunky pixels, a streak behind it, and at the end it breaks up and fades away.
+  pinball(b, i) {
+    const g = this.g, s = this.s, o = b.ball, U = C.BALL_UNIT, left = this.wells[i ^ this.side].x, u = Math.max(1, Math.round(s * this.dpr * 0.9 / 12)) / this.dpr;
+    const snap = (v) => Math.round(v * this.dpr) / this.dpr, X = (x) => left + x / U * s, Y = (y) => this.middle(i, y / U - 0.5 + b.riseAcc / C.RISE_UNITS);
+    const f = o.fade ? 1 - o.fade / C.PINBALL_FADE : 0; // 0 while in play, then up to 1
+    if (!this.calm) this.trail[i].forEach(([x, y], k) => { if (!k) return; const z = u * (7 - k * 0.6); g.globalAlpha = (0.42 - k * 0.045) * (1 - f); g.fillStyle = k < 4 ? '#ffe9f6' : '#ff8fd0'; g.fillRect(snap(X(x) - z / 2), snap(Y(y + b.rowsRisen * U) - z / 2), z, z); });
+    const cx = snap(X(o.x)), cy = snap(Y(o.y)), warn = !o.fade && (o.t < 60 || o.left < 3) && Math.floor(this.age / 5) % 2; // about to go
+    const rows = ['...kkkkkk...', '..kllllmmk..', '.klwwllmmmk.', 'klwwllmmmmdk', 'klwllmmmmmdk', 'kllllmmmmddk', 'kllmmmmmmddk', 'kmmmmmmmdddk', 'kmmmmmmddddk', '.kmmmmddddk.', '..kmdddddk..', '...kkkkkk...'];
+    const key = { k: '#1e1728', l: warn ? '#ffd0e6' : '#dfe4f0', w: '#ffffff', m: warn ? '#ff86b8' : '#a4abc0', d: warn ? '#c2447c' : '#6b7188' };
+    g.globalAlpha = 1 - f * 0.55;
+    rows.forEach((r, y) => [...r].forEach((c, x) => {
+      if (c === '.' || ((x * 7 + y * 5 + x * y) % 16) / 16 < f * 1.15) return; // pixels drop out one by one
+      const drift = f * f * s * 1.4, a = Math.atan2(y - 5.5, x - 5.5);
+      g.fillStyle = key[c]; g.fillRect(snap(cx + (x - 6) * u + Math.cos(a) * drift), snap(cy + (y - 6) * u + Math.sin(a) * drift), u + 0.3, u + 0.3);
+    }));
+    g.globalAlpha = 1;
+    if (!o.fade) this.label(String(o.left), cx, cy - s * 0.85, Math.max(11, s * 0.42), '#ffffff'); // blocks it can still break
+  }
+
   // Thorny vines wound along a tied-up row. They creep across, hold until cut, and shake when tugged.
   vines(b, i, w, py) {
     const g = this.g, s = this.s, bw = s * COLS;
@@ -538,7 +571,7 @@ export class Renderer {
     const cx = wide ? mid : slot ? w.x + bw - 20 : w.x + 20;
     const foot = (wide ? (slot ? w.y + s * this.rows * 0.4 : w.y + s * this.rows + FRAME) : w.y - FRAME + 2) - 0;
     if (wide) { box(g, cx - base * 0.46, foot - 8, base * 0.92, 16, 8, who(id).theme.frame[1]); box(g, cx - base * 0.46, foot - 10, base * 0.92, 14, 7, who(id).theme.frame[0]); }
-    drawCharacter(g, id, look, cx, foot - (wide ? 8 : 0) - bob, size, { dpr: this.dpr, flip: !!slot });
+    drawCharacter(g, id, look, cx, foot - (wide ? 8 : 0) - bob, size, { dpr: this.dpr, flip: !!slot, wear: this.stage.wear[slot] });
     if (shout > 40) {
       const text = who(id).shout, z = wide ? Math.min(34, this.gap * 0.17) : 17, x = wide ? cx : slot ? w.x + bw * 0.42 : w.x + bw * 0.58;
       g.save(); g.globalAlpha = Math.min(1, shout / 10); g.translate(x, wide ? foot - size - z * 0.3 : w.y + 26); g.rotate(slot ? 0.07 : -0.07);

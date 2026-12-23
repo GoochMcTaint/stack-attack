@@ -135,9 +135,12 @@ path and the Powers page wall). To add Desert or Arctic:
 
 Character calls are in `voice()` in `src/client/audio.js`, by character id.
 
-## Characters and cosmetics
+## Characters and collectibles
 
 Characters are 40 x 40 pixel art in `src/themes/jungle/art.js`, built with the tools in `src/client/pixels.js`. Bodies are
-plain so cosmetics can be layered on: `ANCHORS` gives each animal's head, eye and neck positions, and
-`pixelsFor(id, mood, wear)` draws any list of `{ paint(pixels, anchors, mood) }` items over the sprite. The boss has no
-anchors. `test/characters.test.js` shows a one-line headband.
+plain so collectibles can be layered on: `ANCHORS` gives each animal's head, eye and neck positions, so one drawing fits
+everybody. The boss has no anchors and wears nothing.
+
+To add an item: list its id, slot and name in `src/shared/items.js`, then draw it under the same id in
+`src/client/wardrobe.js`. It appears in the Collectibles tab, in every battle and to online opponents by itself. Everything
+is unlocked for now; a lock would go in `shelf()` in `src/client/main.js`.

@@ -66,7 +66,7 @@ export function attachDebug(app) {
   });
   let give = 0;
   tool('Give next power-up', () => { app.match.boards[app.side].held = give++ % POWERS.length; });
-  tool('Hit me with next one', () => { const k = [0, 2, 3, 4][give++ % 4]; app.match.boards[app.side].hitWith(k); });
+  tool('Hit me with next one', () => { const k = [0, 2, 3, 4, 5][give++ % 5]; app.match.boards[app.side].hitWith(k); });
   tool('Shove me 2 rows', () => app.match.boards[app.side].shove(2));
   tool('Win this match', () => { app.match.winner = app.side; });
   tool('Lose this match', () => { app.match.winner = 1 - app.side; });

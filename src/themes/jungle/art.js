@@ -34,7 +34,7 @@ const body = (p, tones, belly) => { p.part(oval(C, 41, 12, 10), tones); if (bell
 export const DRAW = {
   dozer(p, m) {
     const fur = ['#a8845c', '#86653f', '#c4a27a'];
-    body(p, fur, '#dcc39a');
+    body(p, fur, '#dcc39a'); p.clothe();
     p.part(oval(C, 19, 14, 12), fur);
     p.paint(oval(C, 21, 11, 8.5), '#ecd9b0');
     for (const s of [tube(2.6, [13, 19], [8, 23]), flip(tube(2.6, [13, 19], [8, 23]))]) p.paint(s, '#5e4430');
@@ -46,7 +46,7 @@ export const DRAW = {
   pip(p, m) {
     const skin = ['#58b947', '#3c9035', '#86dc68'];
     body(p, skin, '#f6ecb0');
-    p.paint(pair(rect(8, 34, 2, 6)), '#3b76cf');
+    p.paint(pair(rect(8, 34, 2, 6)), '#3b76cf'); p.clothe();
     p.part(join(oval(C, 22, 15, 9.5), oval(10, 12, 5.5, 6), oval(29, 12, 5.5, 6)), skin);
     p.paint(oval(C, 30, 12, 4.5), '#d3efa0');
     eyes(p, 8, 9, m, '#d8342c');
@@ -61,7 +61,7 @@ export const DRAW = {
     const tail = tube(3.4, [29, 38], [35, 33], [36, 26], [33, 19], [35, 12]);
     p.part(tail, [WHITE, '#d9d2cc'], {});
     for (const y of [12, 18, 24, 30, 36]) p.paint(both(tail, rect(26, y, 14, 3)), '#2d2735');
-    body(p, grey, WHITE);
+    body(p, grey, WHITE); p.clothe();
     p.part(pair(oval(7.5, 9.5, 4, 5)), grey); p.paint(pair(oval(7.5, 10, 1.6, 2.6)), '#eaa9a0');
     p.part(oval(C, 19.5, 13, 11.5), [WHITE, '#d9d2cc']);
     p.paint(both(oval(C, 19.5, 13, 11.5), rect(0, 0, 40, 13)), grey[0]);
@@ -74,7 +74,7 @@ export const DRAW = {
   },
   tango(p, m) {
     const black = ['#34304a', '#211e30', '#504b6c'];
-    body(p, black, '#f4e8c4');
+    body(p, black, '#f4e8c4'); p.clothe();
     p.part(join(oval(15, 19, 11.5, 11.5), poly([10, 9], [7, 1], [13, 5], [15, 0], [19, 9])), black);
     p.paint(oval(17, 21, 7, 8), '#f4e8c4');
     p.paint(oval(17, 18.5, 4.6, 4.8), '#3fa5e0');
@@ -90,7 +90,7 @@ export const DRAW = {
   boomer(p, m) {
     const hide = ['#7f9cc4', '#5f7ba6', '#a3bcdc'];
     p.part(pair(oval(6, 18, 6.5, 9.5)), hide); p.paint(pair(oval(6.5, 18.5, 3.6, 6)), '#d99aa6');
-    body(p, hide);
+    body(p, hide); p.clothe();
     p.part(oval(C, 17, 11.5, 12), hide);
     p.stamp(17, 3, ['d..d..', '.d.d..'], { d: hide[1] });
     eyes(p, 10, 14, m, '#3b2b68');
@@ -110,6 +110,7 @@ export const DRAW = {
     p.part(cut(oval(32, 31, 7, 7), oval(32, 31, 2, 2)), teal); p.part(oval(33, 32, 2, 2), teal, { shade: false });
     body(p, ['#c94f98', '#9c3674', '#e077b2'], '#f3cd84');
     for (const y of [34, 37]) p.paint(both(rect(14, y, 12, 1), oval(C, 42, 6, 8)), '#d9a25a');
+    p.clothe();
     const crest = poly([7, 17], [8, 9], [14, 3], [23, 0], [22, 4], [28, 5], [26, 8], [31, 12], [30, 17]);
     p.part(crest, violet); p.paint(both(crest, tube(0.6, [12, 14], [15, 7], [21, 3])), teal[0]); p.paint(both(crest, tube(0.6, [18, 14], [21, 8], [25, 6])), teal[0]);
     p.part(join(oval(18, 20, 14, 9.5), oval(27, 22, 8, 6)), pink);
@@ -125,6 +126,7 @@ export const DRAW = {
     const hide = ['#6f9c45', '#4f7731', '#97c263'];
     body(p, hide, '#e4dc9c');
     for (const y of [35, 38]) p.paint(both(rect(14, y, 12, 1), oval(C, 42, 6, 8)), '#bfb56c');
+    p.clothe();
     p.part(join(oval(11.5, 9, 5, 5.5), oval(27.5, 9, 5, 5.5), oval(C, 16, 11.5, 8)), hide);
     const open = m === 'happy';
     if (open) { p.part(oval(C, 29, 15.5, 5.5), hide); p.paint(oval(C, 27, 14, 5), '#8a2438'); p.paint(oval(C, 31, 6, 1.6), '#f08a90'); }
@@ -146,6 +148,7 @@ export const DRAW = {
     const fur = ['#e39a3b', '#b8722a', '#f6bd68'], spot = '#6b3620';
     body(p, fur, '#f3e2bd');
     for (const [x, y] of [[9, 36], [29, 36]]) p.stamp(x, y, ['s.s', 's..', '.ss'], { s: spot });
+    p.clothe();
     p.part(pair(oval(8, 8.5, 4.6, 4.6)), fur); p.paint(pair(oval(8, 9, 2, 2.2)), '#3a2028');
     p.part(oval(C, 19, 14, 12), fur);
     p.paint(oval(C, 26, 8, 4.6), '#f3e2bd'); p.paint(pair(oval(12, 19, 4, 4)), '#f3e2bd');
@@ -176,16 +179,18 @@ export const DRAW = {
   },
 };
 
+// Every character calls p.clothe() after its body and before its head, so shirts sit under the chin.
 // Where cosmetics attach, in sprite pixels. head: top middle of the skull and its width.
+// hat: only for animals whose eyes stand higher than their skull, so a hat rests on top of the eyes; h is its height.
 // eyes: the middle of each eye. neck: middle of the collar and its width.
 export const ANCHORS = {
   dozer: { head: { x: 20, y: 7, w: 20 }, eyes: [[12, 20], [27, 20]], neck: { x: 20, y: 32, w: 18 } },
-  pip: { head: { x: 20, y: 13, w: 9 }, eyes: [[10, 12], [29, 12]], neck: { x: 20, y: 33, w: 18 } },
+  pip: { head: { x: 20, y: 13, w: 9 }, hat: { x: 20, y: 5, w: 23, h: 7 }, eyes: [[10, 12], [29, 12]], neck: { x: 20, y: 33, w: 18 } },
   zuzu: { head: { x: 20, y: 8, w: 18 }, eyes: [[12, 20], [27, 20]], neck: { x: 20, y: 32, w: 18 } },
   tango: { head: { x: 14, y: 8, w: 16 }, eyes: [[17, 19]], neck: { x: 19, y: 32, w: 18 } },
   boomer: { head: { x: 20, y: 5, w: 17 }, eyes: [[12, 17], [27, 17]], neck: { x: 20, y: 32, w: 18 } },
   prisma: { head: { x: 18, y: 6, w: 16 }, eyes: [[12, 18], [26, 18]], neck: { x: 20, y: 32, w: 18 } },
-  snaps: { head: { x: 20, y: 9, w: 11 }, eyes: [[11, 9], [28, 9]], neck: { x: 20, y: 32, w: 18 } },
+  snaps: { head: { x: 20, y: 9, w: 11 }, hat: { x: 20, y: 3, w: 22, h: 5 }, eyes: [[11, 9], [28, 9]], neck: { x: 20, y: 32, w: 18 } },
   jinx: { head: { x: 20, y: 7, w: 18 }, eyes: [[12, 19], [27, 19]], neck: { x: 20, y: 32, w: 18 } },
 };
 

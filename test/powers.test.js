@@ -106,3 +106,27 @@ test('vines: the row stays level, falling only when nothing holds it up', () => 
   run(b, 60);
   assert.ok(b.grid[1].every((k) => k?.v === 5)); assert.ok(b.grid[2].every((k) => k && !k.v)); assert.equal(b.grid[0].filter(Boolean).length, 1);
 });
+
+test('colorblind: gray for six seconds, a flight later, and nothing about the blocks changes', () => {
+  const m = ready(), [a, b] = m.boards; a.held = POWERS.indexOf('colorblind'); const before = JSON.stringify(b.grid.map((r) => r.map((k) => k?.c)));
+  m.step(BTN.POWER, 0); for (let i = 0; i < C.POWER_FLIGHT_TICKS; i++) m.step(0, 0);
+  assert.ok(b.gray > C.COLORBLIND_TICKS - 3); assert.equal(a.gray, 0); assert.equal(JSON.stringify(b.grid.map((r) => r.map((k) => k?.c))), before);
+  for (let i = 0; i < C.COLORBLIND_TICKS; i++) m.step(0, 0); assert.equal(b.gray, 0);
+});
+
+test('pinball: ends after 5 seconds or 10 blocks, fades, stays on the board, and is the same every time', () => {
+  const play = (seed) => {
+    const b = new Board(seed, 1); b.held = POWERS.indexOf('pinball'); b.step(BTN.POWER); assert.equal(b.held, null); assert.ok(b.ball);
+    let n = 1, fade = 0, broke = 0; const first = b.ball;
+    while (b.ball) {
+      assert.ok(b.ball.x > 0 && b.ball.x < C.COLS * C.BALL_UNIT && b.ball.y > 0 && b.ball.y < (C.ROWS + 2) * C.BALL_UNIT, `seed ${seed} at ${b.ball.x},${b.ball.y}`);
+      if (b.ball.fade) fade++; broke = C.PINBALL_BLOCKS - b.ball.left; b.step(0); assert.ok(++n < 400);
+    }
+    assert.equal(fade, C.PINBALL_FADE); assert.ok(first.left === 0 || first.t === 0); assert.ok(broke <= 10);
+    return { n, broke, hash: b.hash(7) };
+  };
+  const all = Array.from({ length: 60 }, (_, i) => play(i + 1)), mean = all.reduce((s, r) => s + r.broke, 0) / 60;
+  assert.ok(mean > 5, `breaks ${mean} on average`); assert.ok(all.some((r) => r.broke === 10)); assert.deepEqual(play(9), all[8]);
+  const c = clear(new Board(1)); c.held = POWERS.indexOf('pinball'); c.ball = { x: 2000, y: 9000, vx: 90, vy: 0, t: 50, left: 5, fade: 0 }; c.step(BTN.POWER); assert.equal(POWERS[c.held], 'pinball', 'one ball at a time');
+  console.log('# pinball breaks', mean.toFixed(1));
+});

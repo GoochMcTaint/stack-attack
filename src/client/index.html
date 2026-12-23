@@ -24,6 +24,7 @@
       <h1 class="hidden">Stack Attack</h1>
       <button id="start" class="big">Start game</button>
       <button id="learn" class="big">Tutorial</button>
+      <button id="toProfile" class="big">Profile</button>
       <button id="toOptions" class="big sun">Options</button>
       <button id="exit" class="big plain">Exit game</button>
     </section>
@@ -57,11 +58,36 @@
       <p id="powerHow"></p>
     </section>
 
+    <section id="levelMenu" class="bare">
+      <button data-start="easy" class="big">Easy</button>
+      <button data-start="medium" class="big">Medium</button>
+      <button data-start="hard" class="big">Hard</button>
+      <button class="big plain" data-back>Back</button>
+    </section>
+
+    <section id="profile" class="wide">
+      <div class="seg two" role="group" aria-label="Profile sections"><button data-tab="me">Profile</button><button data-tab="items">Collectibles</button></div>
+      <div id="stand">
+        <canvas id="model" width="48" height="66" aria-hidden="true"></canvas>
+        <div>
+          <h3 id="myAnimal"></h3><p id="myBio"></p>
+          <div id="nameRow"><label for="myName">Your name</label><input id="myName" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+          <p id="wearing"></p>
+        </div>
+      </div>
+      <div id="tabMe"><div id="myCast" class="cast" role="group" aria-label="Your animal"></div><p id="myBest"></p></div>
+      <div id="tabItems">
+        <div id="slots" class="seg four" role="group" aria-label="Kind of item"></div>
+        <div id="picker"><button id="prevItem" aria-label="Previous">◀</button><button id="thisItem"><canvas id="itemArt" width="38" height="38" aria-hidden="true"></canvas><b id="itemName"></b><small id="itemCount"></small></button><button id="nextItem" aria-label="Next">▶</button></div>
+      </div>
+      <button class="plain" data-back>Done</button>
+    </section>
+
     <section id="select" class="wide">
-      <h2 id="selectTitle"></h2>
+      <h2>Choose your rival</h2>
       <div id="chosen"><canvas id="bust" width="360" height="360" aria-hidden="true"></canvas><div><h3 id="charName"></h3><p id="charBio"></p><div class="seg" role="group" aria-label="Difficulty"><button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button></div></div></div>
-      <div id="cast" role="group" aria-label="Characters"></div>
-      <div class="row two"><button class="plain" data-back>Back</button><button id="confirm">Continue</button></div>
+      <div id="cast" class="cast" role="group" aria-label="Characters"></div>
+      <div class="row two"><button class="plain" data-back>Back</button><button id="confirm">Fight</button></div>
     </section>
 
     <section id="ladder">

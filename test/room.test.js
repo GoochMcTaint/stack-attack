@@ -28,23 +28,24 @@ const drive = (p, level, steps = 6) => { const b = new Bot(level, 5), s = p.c.se
 test('page lobby: nobody joins by themselves; a friend joins by code and both games agree', { timeout: 120000 }, async () => {
   const seat = fakeRoom(8), a = player(seat('aa'), 'Ann'), b = player(seat('bb'), 'Bo'), watcher = player(seat('cc'), 'Cy');
   await until(() => a.ready && b.ready && watcher.ready);
-  a.c.openLobby('jinx');
+  a.c.openLobby('jinx', ['redcap']);
   await until(() => b.lists.at(-1)?.length);
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal(a.starts.length, 0, 'an open lobby waits');
   assert.deepEqual(b.lists.at(-1), [{ code: a.code, name: 'Ann', char: 'jinx' }]);
   b.c.join('zzzz', 'pip'); assert.equal(b.errors.length, 1);
-  b.c.join(a.code.toLowerCase(), 'pip');
+  b.c.join(a.code.toLowerCase(), 'pip', ['shades', 'bogus']);
   await until(() => a.starts.length && b.starts.length);
   assert.deepEqual([a.starts[0].opponent, b.starts[0].opponent], ['Bo', 'Ann']);
   assert.deepEqual(b.starts[0].chars, ['jinx', 'pip']);
+  assert.deepEqual([a.starts[0].wear, b.starts[0].wear], [[['redcap'], ['shades']], [['redcap'], ['shades']]]);
   drive(a, 'hard'); drive(b, 0);
   await until(() => a.ends.length && b.ends.length, 100000);
   clearInterval(a.loop); clearInterval(b.loop);
   assert.equal(a.ends[0].reason, 'topout'); assert.equal(a.ends[0].winner, b.ends[0].winner);
   assert.equal(a.c.session.match.hash(), b.c.session.match.hash());
   // The same two can play again, and the old request does not leak into the new lobby.
-  a.c.openLobby('jinx'); await new Promise((r) => setTimeout(r, 400)); assert.equal(a.starts.length, 1);
+  a.c.openLobby('jinx', ['redcap']); await new Promise((r) => setTimeout(r, 400)); assert.equal(a.starts.length, 1);
   b.c.join(a.code, 'zuzu'); await until(() => a.starts.length === 2 && b.starts.length === 2);
   b.c.close(); await until(() => a.ends.length === 2); assert.deepEqual(a.ends[1], { winner: 0, reason: 'left', rated: false });
   a.c.close(); watcher.c.close();

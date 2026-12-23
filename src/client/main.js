@@ -10,7 +10,9 @@ import { Audio, soundEvents } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
 import { Renderer } from './render.js';
 import { MenuArt } from './title.js';
-import { drawCharacter, sprite } from './characters.js';
+import { drawCharacter, sprite, walker } from './characters.js';
+import { itemIcon } from './wardrobe.js';
+import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
 import { POWER_LOOK } from './sprites.js';
 import { pixelPower } from './icons.js';
 import { SERVER_URL } from './settings.js';
@@ -35,21 +37,22 @@ export function createApp() {
   };
   input.enabled = () => app.mode === 'play' || app.mode === 'online' || app.mode === 'tutorial';
   let hero = load('hero', 'pip'), rival = load('rival', 'jinx'), level = load('level', 'medium');
-  if (!isPlayable(hero)) hero = 'pip';
+  if (!isPlayable(hero)) hero = 'pip'; // who is playing: the profile's animal, or the one an adventure was started with
+  let mine = hero, wear = cleanWear(load('wear', []));
   if (!who(rival) || rival === BOSS.id) rival = 'jinx';
   if (!['easy', 'medium', 'hard'].includes(level)) level = 'medium';
   // High scores on this device: a whole adventure run, and a single CPU battle, for each difficulty.
   const best = { runs: {}, cpu: {}, ...load('best', {}) };
   function record(table, key, score) { const old = best[table][key] || 0; if (score <= old) return false; best[table][key] = score; save('best', best); return true; }
   let kind = null; // campaign, cpu, player
-  let picking = 'hero', campaign = null, current = null; // current: { rival, skill, level, boost, boss }
+  let campaign = null, current = null; // current: { rival, skill, level, boost, boss }
   let journey = null, walkedTo = ''; // the walk to the next rival, and the last one finished
   let shownAt = 0, device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // device: what the player last used
   let overAt = 0, splash = null, online = null, serverResult = null, optionsFrom = 'title', dangerFor = 0;
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), select: () => (picking === 'rival' ? choose('hero') : show(kind === 'campaign' ? 'modes' : 'quickMenu')), quickMenu: () => show('modes'), adventureMenu: () => show('modes'), lobby: () => { hangUp(); choose('hero'); },
+    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(load('campaign', null) ? 'adventureMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), adventureMenu: () => show('modes'), lobby: () => { hangUp(); show('quickMenu'); },
     options: () => show(optionsFrom), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
 
@@ -64,40 +67,72 @@ export function createApp() {
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
   }
 
-  function toTitle() { hangUp(); walkedTo = ''; app.mode = 'menu'; app.match = null; art.replay(); audio.setSong('menu', 0); show('title'); }
+  function toTitle() { hangUp(); walkedTo = ''; hero = mine; app.mode = 'menu'; app.match = null; art.replay(); audio.setSong('menu', 0); show('title'); }
   function back() { BACK[app.screen]?.(); }
 
-  // ---- character select --------------------------------------------------
-  const chosen = () => (picking === 'hero' ? hero : rival);
-  function choose(step) {
-    picking = step; app.mode = 'menu'; audio.setSong('menu', 0);
-    $('selectTitle').textContent = step === 'hero' ? 'Choose your animal' : 'Choose your rival';
-    // Difficulty is picked on the last step before a CPU battle.
-    document.querySelector('#select .seg').hidden = kind === 'player' || (kind === 'cpu' && step === 'hero');
-    $('confirm').textContent = kind === 'player' || step === 'hero' && kind === 'cpu' ? 'Continue' : kind === 'campaign' ? 'Begin' : 'Fight';
-    show('select'); paintChoice();
-  }
+  // ---- choosing a rival for a CPU battle ---------------------------------
+  function chooseRival() { kind = 'cpu'; app.mode = 'menu'; app.match = null; hero = mine; audio.setSong('menu', 0); show('select'); paintChoice(); }
   function paintChoice() {
-    const c = who(chosen()), g = $('bust').getContext('2d');
-    g.clearRect(0, 0, 360, 360); drawCharacter(g, c.id, 'normal', 180, 360, 360, { flip: picking === 'rival' });
-    $('charName').replaceChildren(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.animal }));
-    $('charBio').textContent = c.bio;
+    const c = who(rival), g = $('bust').getContext('2d');
+    g.clearRect(0, 0, 360, 360); drawCharacter(g, c.id, 'normal', 180, 360, 360, { flip: true });
+    nameplate($('charName'), c); $('charBio').textContent = c.bio;
     for (const b of $('cast').children) b.setAttribute('aria-pressed', b.dataset.id === c.id);
     for (const b of all('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === level);
   }
-  for (const c of PLAYABLE) {
-    const b = $('cast').appendChild(document.createElement('button'));
-    b.type = 'button'; b.dataset.id = c.id; b.style.cssText = `--c:${c.theme.frame[0]};--e:${c.theme.frame[1]}`;
-    b.append(copy(sprite(c.id, 'normal')), c.name);
-    b.onclick = () => { if (picking === 'hero') hero = c.id; else rival = c.id; save('hero', hero); save('rival', rival); paintChoice(); audio.speak(c.id); };
+  const nameplate = (el, c) => el.replaceChildren(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.animal }));
+  function fillCast(box, pick) {
+    for (const c of PLAYABLE) {
+      const b = box.appendChild(document.createElement('button'));
+      b.type = 'button'; b.dataset.id = c.id; b.style.cssText = `--c:${c.theme.frame[0]};--e:${c.theme.frame[1]}`;
+      b.append(copy(sprite(c.id, 'normal')), c.name); b.onclick = () => { pick(c.id); audio.speak(c.id); };
+    }
   }
+  fillCast($('cast'), (id) => { rival = id; save('rival', id); paintChoice(); });
+
+  // ---- profile and collectibles ------------------------------------------
+  // The figure in the middle is the real sprite, dressed, so every change shows at once.
+  let page = 'me', cheer = 0, slot = SLOTS[0][0];
+  const icons38 = Object.fromEntries(ITEMS.map((k) => [k.id, itemIcon(k.id)]));
+  const shelf = () => [null, ...ITEMS.filter((k) => k.slot === slot)]; // null: nothing in this slot
+  const wornAt = () => Math.max(0, shelf().findIndex((k) => k && wear.includes(k.id)));
+  // Moving to an item puts it on.
+  function browse(d) {
+    const list = shelf(), next = list[(wornAt() + d + list.length) % list.length];
+    if (list.length < 2) return;
+    wear = cleanWear([...wear.filter((id) => !list.some((k) => k?.id === id)), ...(next ? [next.id] : [])]); save('wear', wear);
+    cheer = next ? performance.now() : 0; paintProfile();
+  }
+  function paintProfile() {
+    const c = who(mine);
+    for (const b of all('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === page);
+    nameplate($('myAnimal'), c); $('myBio').textContent = c.bio; $('myBio').hidden = page !== 'me'; $('nameRow').hidden = page !== 'me'; $('wearing').hidden = page === 'me';
+    $('wearing').textContent = wear.length ? `Wearing: ${wear.map((id) => ITEMS.find((k) => k.id === id).name).join(', ')}` : 'Nothing on yet.';
+    $('tabMe').hidden = page !== 'me'; $('tabItems').hidden = page === 'me';
+    for (const b of $('myCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine);
+    const runs = ['easy', 'medium', 'hard'].filter((d) => best.runs[d]).map((d) => `${title(d)} ${points(best.runs[d])}`);
+    $('myBest').textContent = runs.length ? `Best adventures: ${runs.join(', ')}` : 'No adventure scores yet.';
+    for (const b of $('slots').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
+    const list = shelf(), n = wornAt(), item = list[n], g = $('itemArt').getContext('2d'), empty = list.length < 2;
+    g.clearRect(0, 0, 38, 38); if (item) g.drawImage(icons38[item.id], 0, 0);
+    $('itemName').textContent = item ? item.name : empty ? 'Coming soon' : 'None'; $('itemCount').textContent = empty ? '' : `${n + 1} of ${list.length}`;
+    $('prevItem').disabled = $('nextItem').disabled = empty;
+  }
+  fillCast($('myCast'), (id) => { mine = hero = id; save('hero', id); cheer = performance.now(); paintProfile(); });
+  $('slots').replaceChildren(...SLOTS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.slot = id; b.textContent = name; b.onclick = () => { slot = id; paintProfile(); }; return b; }));
+  $('prevItem').onclick = () => browse(-1); $('nextItem').onclick = $('thisItem').onclick = () => browse(1);
+  for (const b of all('[data-tab]')) b.onclick = () => { page = b.dataset.tab; paintProfile(); };
+  function drawModel(now) {
+    const g = $('model').getContext('2d'), c = who(mine).theme, happy = now - cheer < 900, hop = happy && !view.calm ? Math.round(Math.abs(Math.sin((now - cheer) / 900 * Math.PI * 3)) * 5) : 0, bob = view.calm || happy ? 0 : Math.floor(now / 480) % 2;
+    g.clearRect(0, 0, 48, 66); g.fillStyle = c.frame[1]; g.fillRect(4, 60, 40, 6); g.fillStyle = c.frame[0]; g.fillRect(4, 59, 40, 4); g.fillStyle = '#00000030'; g.fillRect(12, 59, 24, 2);
+    g.drawImage(walker(mine, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', wear), 4, 3 - hop - bob);
+  }
+  $('toProfile').onclick = () => { page = 'me'; $('myName').value = load('name', '') || 'Player'; paintProfile(); show('profile'); };
+  $('myName').onchange = () => { const n = $('myName').value.trim() || 'Player'; $('myName').value = n; save('name', n); };
+
   function copy(src) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; }
 
-  $('confirm').onclick = () => {
-    if (kind === 'cpu') return picking === 'hero' ? choose('rival') : startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0 }, `${title(level)} CPU`);
-    if (kind === 'campaign') { campaign = { hero, level, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); return ladder(); }
-    lobby();
-  };
+  $('confirm').onclick = () => startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0 }, `${title(level)} CPU`);
+  for (const b of all('[data-start]')) b.onclick = () => { kind = 'campaign'; hero = mine; campaign = { hero, level: b.dataset.start, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); ladder(); };
 
   // ---- campaign ----------------------------------------------------------
   function ladder() {
@@ -106,7 +141,7 @@ export function createApp() {
     $('ladderText').textContent = s === STAGES - 1 ? 'Final battle' : `Battle ${s + 1} of ${STAGES}`;
     $('rivalName').textContent = `${c.name}, ${c.animal.toLowerCase()}`; $('rivalBio').textContent = c.bio;
     // Coming back to the same rival, after a loss or a break, there is nothing left to walk.
-    journey = { hero, rival, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
+    journey = { hero, rival, wear, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
     $('runScore').textContent = `Score ${points(campaign.score || 0)}`; $('runBest').textContent = best.runs[campaign.level] ? `Best on ${title(campaign.level)} ${points(best.runs[campaign.level])}` : '';
     walkedTo = key; $('meet').classList.toggle('met', journey.met);
     show('ladder'); $('fight').focus({ preventScroll: true });
@@ -127,8 +162,8 @@ export function createApp() {
   function startBattle(b, heading) {
     current = { ...b, heading };
     const names = [who(hero).name, who(b.rival).name];
-    view.setStage([hero, b.rival], b.rival);
-    splash = { left: hero, right: b.rival, names, heading, line: who(b.rival).line, at: performance.now(), said: false };
+    view.setStage([hero, b.rival], b.rival, [wear, []]);
+    splash = { wear, left: hero, right: b.rival, names, heading, line: who(b.rival).line, at: performance.now(), said: false };
     app.mode = 'splash'; audio.setSong(null); show(null);
   }
   function beginBattle() {
@@ -203,7 +238,7 @@ export function createApp() {
     $('lobbies').replaceChildren(...list.map((l) => {
       const b = document.createElement('button'), s = document.createElement('span');
       s.textContent = `${l.name}, ${who(l.char).name}`; b.type = 'button';
-      b.append(copy(sprite(who(l.char).id, 'normal')), s, 'Join'); b.onclick = () => online?.join(l.code, hero);
+      b.append(copy(sprite(who(l.char).id, 'normal')), s, 'Join'); b.onclick = () => online?.join(l.code, hero, wear);
       return b;
     }));
   }
@@ -217,16 +252,16 @@ export function createApp() {
     net.note = `You are the host. On the same network, others enter ${r.addresses.join(' or ') || 'this computer’s address'}.`;
     connect(`ws://localhost:${r.port}`);
   };
-  $('byCode').onsubmit = (e) => { e.preventDefault(); const c = $('code').value.trim(); if (c) online?.join(c, hero); };
-  $('open').onclick = () => { wait('Your lobby is open'); online?.openLobby(hero); };
-  $('quick').onclick = () => { wait('Finding a match'); $('waitText').textContent = 'Looking for a player near your rating'; online?.queue(hero); };
+  $('byCode').onsubmit = (e) => { e.preventDefault(); const c = $('code').value.trim(); if (c) online?.join(c, hero, wear); };
+  $('open').onclick = () => { wait('Your lobby is open'); online?.openLobby(hero, wear); };
+  $('quick').onclick = () => { wait('Finding a match'); $('waitText').textContent = 'Looking for a player near your rating'; online?.queue(hero, wear); };
   function wait(t) { $('waitTitle').textContent = t; $('bigCode').textContent = ''; $('waitText').textContent = ''; show('waiting'); }
   function stopWaiting() { online?.leave(); lobby(); }
   $('cancelWait').onclick = stopWaiting;
 
   function startOnline(session, m) {
-    const mine = who(m.chars[m.side]), theirs = who(m.chars[1 - m.side]);
-    view.setStage([mine.id, theirs.id], theirs.id); // you are always on the left
+    const self = who(m.chars[m.side]), theirs = who(m.chars[1 - m.side]);
+    view.setStage([self.id, theirs.id], theirs.id, [cleanWear(m.wear?.[m.side]), cleanWear(m.wear?.[1 - m.side])]); // you are always on the left
     const names = ['You', m.opponent];
     begin('online', session.match, [null, null], m.side ? names.reverse() : names, m.side);
     show(null);
@@ -266,7 +301,7 @@ export function createApp() {
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
       : kind === 'campaign' ? (won ? ['Next battle', 'Save and quit', ladder, toTitle] : ['Try again', 'Back to the path', () => $('fight').onclick(), ladder])
-        : ['Rematch', 'Change animals', () => startBattle(current, current.heading), () => choose('hero')];
+        : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
     $('again').textContent = a; $('toMenu').textContent = b; $('again').onclick = go; $('toMenu').onclick = leave;
     show('result');
   }
@@ -276,7 +311,7 @@ export function createApp() {
     const sky = g.createLinearGradient(0, 0, 0, 360); sky.addColorStop(0, '#0b5f78'); sky.addColorStop(1, '#ffc56e'); g.fillStyle = sky; g.fillRect(0, 0, 720, 360);
     drawCharacter(g, BOSS.id, 'sad', 360, 350, 320);
     order.forEach((c, i) => drawCharacter(g, c.id, 'happy', 72 + i * 96, 360 + (i % 2) * 16, 160, { flip: i > 3 }));
-    drawCharacter(g, hero, 'happy', 360, 360, 240);
+    drawCharacter(g, hero, 'happy', 360, 360, 240, { wear });
     $('endText').textContent = `${who(hero).name} beat all seven rivals and ${BOSS.name} on ${title(campaign.level)}. ${campaign.tries ? `It took ${campaign.tries} extra ${campaign.tries === 1 ? 'try' : 'tries'}.` : 'Not one battle was lost.'}`;
     $('endScore').textContent = `Final score ${points(campaign.score)}${runBest ? ', a new best' : ''}`;
     audio.setSong('menu', 0); show('ending');
@@ -359,7 +394,7 @@ export function createApp() {
   const openPowers = (from) => () => { powersFrom = from; powerHow(); showPower(0); show('powers'); };
 
   // ---- tutorial ----------------------------------------------------------
-  let lesson = null, typed = 0, shownStep = -1, stepAt = 0, nudgeFor = 0;
+  let lesson = null, typed = 0, shownStep = -1, nudgeFor = 0, spokeAt = 0, readyAt = 0; // readyAt: when the current line finished, 0 while it is still coming
   const BUTTON = { SWAP: 'Swap', ROTATE: 'Rotate', RAISE: 'Raise', POWER: 'Power' };
   // "press Z" with a keyboard, "tap Swap" on a touch screen, "press A" or "press Cross" on a controller.
   const CLICK = { SWAP: ' or left-click', ROTATE: ' or right-click' };
@@ -377,7 +412,7 @@ export function createApp() {
   addEventListener('keydown', () => using('keys'), true);
   function startTutorial() {
     coach = hero === 'dozer' ? 'pip' : 'dozer'; kind = 'tutorial'; lesson = new Lesson(); shownStep = -1;
-    view.setStage([hero, coach], coach);
+    view.setStage([hero, coach], coach, [wear, []]);
     begin('tutorial', lesson.match, [null, null], ['You', who(coach).name], 0);
     audio.setSong('menu', 0); show(null); $('coach').hidden = false; paintLesson();
   }
@@ -388,30 +423,32 @@ export function createApp() {
   function paintLesson() {
     if (shownStep === lesson.index) return;
     shownStep = lesson.index; const s = lesson.step;
-    input.clear(); stepAt = performance.now(); typed = 0;
+    input.clear(); typed = 0;
     view.hint = s.type === 'do' ? s.target || null : null;
     $('coach').classList.toggle('play', s.type !== 'read');
-    if (s.type === 'watch') return; // keep the last words up while things play out
+    if (s.type === 'watch') { typed = 1e6; return; } // keep the last words up while things play out
     $('coachPart').textContent = STEPS.slice(0, lesson.index + 1).findLast((x) => x.part).part;
     $('coachCount').textContent = `${lesson.part} of ${PARTS.length}`;
     $('coachSay').dataset.text = words(s.say); $('coachDo').textContent = ''; $('coachNext').textContent = s.last ? 'Finish' : 'Next';
     if (view.calm) typed = 1e6;
-    typeOn();
+    readyAt = 0; $('coachNext').disabled = true; typeOn();
   }
   // The words appear as he says them. The full text is laid out from the start, so nothing jumps.
   function typeOn() {
     const el = $('coachSay'), t = el.dataset.text || '', was = typed;
-    if (typed > t.length + 1 && el.textContent === t) return false;
-    typed += 1.1;
+    if (typed > t.length + 1 && el.textContent === t) { spoken(); return false; }
+    const now = performance.now(); typed += Math.min(3, (now - (was ? spokeAt : now)) * 0.07) + (was ? 0 : 1); spokeAt = now;
     const n = Math.min(t.length, Math.floor(typed)), rest = document.createElement('i'); rest.textContent = t.slice(n);
     el.replaceChildren(t.slice(0, n), rest);
-    if (n >= t.length) { el.textContent = t; if (lesson.step.todo) $('coachDo').textContent = words(lesson.step.todo); return false; }
+    if (n >= t.length) { el.textContent = t; if (lesson.step.todo) $('coachDo').textContent = words(lesson.step.todo); spoken(); return false; }
     if (Math.floor(typed / 4) !== Math.floor(was / 4)) audio.power('talk');
     return true;
   }
+  // A line has to be said in full before anything the player presses counts, however fast they press.
+  function spoken() { if (readyAt) return; readyAt = performance.now(); input.clear(); $('coachNext').disabled = false; }
+  const heard = () => readyAt > 0 && performance.now() - readyAt > 250;
   function nextLesson() {
-    if (!lesson?.paused || performance.now() - stepAt < 250) return;
-    if (typed < ($('coachSay').dataset.text || '').length) { typed = 1e6; typeOn(); return; } // first press finishes the sentence
+    if (!lesson?.paused || !heard()) return;
     if (!lesson.next()) return endTutorial(true);
     paintLesson();
   }
@@ -431,9 +468,9 @@ export function createApp() {
   $('start').onclick = () => show('modes');
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
-  for (const b of all('[data-mode]')) b.onclick = () => { kind = b.dataset.mode; choose('hero'); };
+  for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: chooseRival, campaign: () => show('levelMenu'), player: () => { kind = 'player'; hero = mine; lobby(); } })[b.dataset.mode]();
   $('quickPlay').onclick = () => show('quickMenu');
-  $('adventure').onclick = () => { if (load('campaign', null)) show('adventureMenu'); else { kind = 'campaign'; choose('hero'); } };
+  $('adventure').onclick = () => { if (load('campaign', null)) show('adventureMenu'); else show('levelMenu'); };
   $('resumeCampaign').onclick = () => { campaign = load('campaign', null); ladder(); };
   for (const b of all('[data-back]')) b.onclick = back;
   for (const b of all('[data-level]')) b.onclick = () => { level = b.dataset.level; save('level', level); paintChoice(); };
@@ -446,9 +483,10 @@ export function createApp() {
 
   // Move focus to the nearest control in a direction.
   function go(dx, dy) {
-    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => b.offsetParent), from = document.activeElement;
+    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => b.offsetParent && !b.disabled), from = document.activeElement;
     if (!list.includes(from)) return list[0]?.focus();
     if (from.type === 'range' && dx) { from.value = +from.value + dx; from.oninput(); from.onchange(); return; }
+    if (from.id === 'thisItem' && dx) { browse(dx); return audio.play('click'); } // left and right flip through the items
     const c = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = c(from);
     let best = null, score = Infinity;
     for (const el of list) {
@@ -461,6 +499,7 @@ export function createApp() {
     if (app.mode === 'splash') { if (!e.repeat) skip(); return e.preventDefault(); }
     if (app.mode === 'tutorial') {
       if (e.code === 'Escape') return endTutorial(false);
+      if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); // or a focused button would be pressed as well
       if (!e.repeat && lesson.paused && (e.code === 'Enter' || ['SWAP', 'POWER', 'ROTATE'].some((a) => input.is(a, e.code)))) { e.preventDefault(); nextLesson(); }
       return;
     }
@@ -472,6 +511,7 @@ export function createApp() {
     if (!d || (typing && (d[0] || e.code.startsWith('Key'))) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); go(...d);
   });
+  addEventListener('keyup', (e) => { if (app.mode === 'tutorial' && e.code === 'Space') e.preventDefault(); });
   const skip = () => { if (splash && performance.now() - splash.at > 500) beginBattle(); };
   $('view').addEventListener('pointerdown', () => { if (app.mode === 'splash') skip(); });
   for (const t of ['pointerdown', 'pointerup', 'keydown']) addEventListener(t, () => audio.unlock(), true);
@@ -522,7 +562,7 @@ export function createApp() {
     } else if (app.mode === 'play') m.step(...app.bots.map((b, i) => (b ? b.update(m.boards[i]) : held())));
     else if (app.mode === 'tutorial') {
       if (lesson.paused) return; // time stands still while the coach talks
-      const at = m.tick; lesson.tick(input.bits());
+      const at = m.tick; const bits = input.bits(); lesson.tick(readyAt || lesson.step.type === 'watch' ? bits : 0);
       if (lesson.nudge) { nudgeFor = 40; audio.power('stuck'); }
       if (m.tick === at) return;
     } else return;
@@ -550,9 +590,10 @@ export function createApp() {
       if (t > 4) beginBattle();
     } else if (app.screen === 'powers') art.wall();
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
-    else if (['title', 'modes', 'quickMenu', 'adventureMenu', 'bye', 'options'].includes(app.screen)) art.title(['title', 'modes', 'quickMenu', 'adventureMenu'].includes(app.screen));
+    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu', 'bye', 'options'].includes(app.screen)) art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu'].includes(app.screen));
     else if (app.screen === 'ladder') walk(now);
-    else art.home(app.screen === 'select' ? chosen() : hero);
+    else art.home(app.screen === 'select' ? rival : hero);
+    if (app.screen === 'profile') drawModel(now);
     if (!splash) audio.update();
     if (overAt && now - overAt > 1500 && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { overAt = 0; result(); }
   }

@@ -55,7 +55,7 @@ export class Bot {
       const g = snapshot(board);
       const top = height(g);
       if (top < this.cfg.raiseBelow && !board.stop && !board.incoming.length) return BTN.RAISE;
-      if (this.rng.int(1000) < this.cfg.miss * 1000) { this.wait = this.cfg.think; return 0; }
+      if (this.rng.int(1000) < (board.gray ? 0.55 + this.cfg.miss * 0.45 : this.cfg.miss) * 1000) { this.wait = this.cfg.think; return 0; }
       const move = this.choose(g, board.cursor, top, board.held === null);
       if (move === 'raise') return board.stop ? 0 : BTN.RAISE;
       if (!move) { this.wait = 10; return 0; }
@@ -67,6 +67,7 @@ export class Bot {
   // Bombs are saved for trouble; the rest are thrown after a pause that shrinks with skill.
   wantsPower(board) {
     if (POWERS[board.held] === 'bomb') return height(snapshot(board)) > ROWS * 0.55 || this.holding > 1500;
+    if (POWERS[board.held] === 'pinball') return !board.ball && (height(snapshot(board)) > ROWS * 0.4 || this.holding > 600);
     return this.holding > 60 + this.cfg.think * 6;
   }
 

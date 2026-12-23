@@ -65,7 +65,7 @@ test('quick match: two clients stay in sync and get rated by the server', { time
 
 test('lobby: one player opens, the other sees it and joins; friendly, not rated', { timeout: 90000 }, async () => {
   const s = await startServer({ port: 0, tickMs: 20, limit: { players: 9, perAddress: 9, messagesPerSecond: 1e6 } });
-  const host = play(s.port, 'Hostess', 'hard', (c) => c.openLobby('boomer'));
+  const host = play(s.port, 'Hostess', 'hard', (c) => c.openLobby('boomer', ['plaintee']));
   let joined = false;
   const guest = play(s.port, 'Guest', 'easy', (c) => c.browse(), { lobbies: (c, list) => {
     if (joined || !list.length) return;
@@ -76,7 +76,7 @@ test('lobby: one player opens, the other sees it and joins; friendly, not rated'
   const [a, b] = await Promise.all([host, guest]);
   assert.equal(s.hub.lobbies.size, 0);
   s.close();
-  assert.deepEqual(b.info.chars, ['boomer', 'zuzu']);
+  assert.deepEqual(b.info.chars, ['boomer', 'zuzu']); assert.deepEqual(b.info.wear, [['plaintee'], []]);
   assert.equal(a.winner, b.winner); assert.equal(a.rated, false); assert.equal(a.change, 0);
 });
 

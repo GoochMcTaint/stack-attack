@@ -6,6 +6,7 @@ export const INK = '#1e1728';
 export class Pixels {
   // Taller than wide when there are legs to fit in.
   constructor(height = SIZE) { this.h = height; this.p = new Array(SIZE * height).fill(null); }
+  clothe() { this.dress?.(this); } // art calls this once the body is done and before the head
   get(x, y) { return x >= 0 && y >= 0 && x < SIZE && y < this.h ? this.p[y * SIZE + x] : null; }
   set(x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < SIZE && y < this.h) this.p[y * SIZE + x] = c; }
 
