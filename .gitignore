@@ -1,0 +1,7 @@
+node_modules/
+release/
+dist/
+ratings.json
+.env
+*.log
+.DS_Store

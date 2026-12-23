@@ -1,0 +1,6 @@
+// The graphics half of the theme list, kept apart so the server never loads it.
+import * as sprites from './jungle/art.js';
+import * as blocks from './jungle/blocks.js';
+import * as scenes from './jungle/scenes.js';
+
+export const ART = { jungle: { ...sprites, ...blocks, ...scenes } };

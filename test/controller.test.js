@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BTN } from '../src/core/config.js';
+
+// Just enough browser for the input module.
+globalThis.addEventListener ??= () => {};
+globalThis.HTMLInputElement ??= class {};
+let pads = [];
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
+const { Input, DEFAULT_PAD, padName, padFamily, goodPad } = await import('../src/client/input.js');
+const pad = (down = [], axes = [0, 0], id = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)') => ({ id, axes, connected: true, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })) });
+
+test('default layout: A swaps, X rotates, B uses the power, right trigger raises', () => {
+  const i = new Input();
+  for (const [n, bit] of [[0, BTN.SWAP], [2, BTN.ROTATE], [1, BTN.POWER], [7, BTN.RAISE], [14, BTN.LEFT], [12, BTN.UP]]) { pads = [pad([n])]; assert.equal(i.bits(), bit); }
+  for (const n of [3, 4, 5, 6]) { pads = [pad([n])]; assert.equal(i.bits(), 0); }
+  pads = [pad()]; pads[0].buttons[7] = { pressed: true, value: 0.1 }; assert.equal(i.bits(), 0, 'a worn trigger at rest does nothing');
+});
+
+test('PlayStation pads get their own names in the same places', () => {
+  for (const id of ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', '054c-09cc-Wireless Controller', 'Wireless Controller']) assert.equal(padFamily(id), 'playstation', id);
+  assert.equal(padFamily('Xbox Wireless Controller'), 'xbox'); assert.equal(padFamily('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), 'xbox');
+  const names = (f) => ['SWAP', 'ROTATE', 'POWER', 'RAISE'].map((a) => padName(DEFAULT_PAD[a], f));
+  assert.deepEqual(names('xbox'), ['A', 'X', 'B', 'RT']); assert.deepEqual(names('playstation'), ['Cross', 'Square', 'Circle', 'R2']);
+});
+
+test('rebinding swaps with whoever had the button, and only sane saves load', () => {
+  const i = new Input(); i.bindPad('SWAP', 2);
+  assert.equal(i.pad.SWAP, 2); assert.equal(i.pad.ROTATE, 0);
+  pads = [pad([2])]; assert.equal(i.bits(), BTN.SWAP);
+  assert.ok(goodPad(i.pad)); assert.ok(!goodPad({ SWAP: 0 })); assert.ok(!goodPad({ ...i.pad, SWAP: 'x' })); assert.ok(!goodPad(null));
+  assert.equal(DEFAULT_PAD.SWAP, 0);
+});
+
+test('stick: one direction at a time, steady near the edge', () => {
+  const i = new Input(), at = (x, y) => { pads = [pad([], [x, y])]; return i.bits(); };
+  assert.equal(at(0.3, 0), 0); assert.equal(at(0.7, 0.6), BTN.RIGHT); assert.equal(at(0.45, 0), BTN.RIGHT); assert.equal(at(0.2, 0), 0); assert.equal(at(0.45, 0), 0); assert.equal(at(0, -1), BTN.UP);
+});
+
+test('a button held through a menu is ignored until it is let go', () => {
+  const i = new Input(); pads = [pad([0])]; i.clear();
+  assert.equal(i.bits(), 0); assert.equal(i.bits(), 0);
+  pads = [pad()]; assert.equal(i.bits(), 0); pads = [pad([0])]; assert.equal(i.bits(), BTN.SWAP);
+});
+
+test('a page that may not read controllers still runs', () => {
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => { throw new Error('SecurityError'); } } });
+  assert.equal(new Input().bits(), 0);
+});

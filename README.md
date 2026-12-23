@@ -1,0 +1,143 @@
+# Stack Attack
+
+Two-board puzzle battle for Windows and Linux. The engine is headless: pure JavaScript, no display,
+deterministic at 60 ticks per second. The game window, CPU, terminal runner and match server all use it.
+
+Needs Node.js 20 or newer.
+
+    npm install
+    npm start                 play in a desktop window
+    npm test                  run the tests
+    npm run sim -- --p1 hard --p2 easy --games 20        matches with no display
+    npm run sim -- --p1 medium --p2 medium --watch       watch one in the terminal
+    npm run dist:win          Windows installer and zip (run on Windows; `npx electron-builder --win zip` also works from Linux)
+    npm run dist:linux        Linux AppImage and tar.gz (run on Linux)
+    npm run dist:deck         just the AppImage, for a Steam Deck
+
+## Automatic builds
+
+Every push to `main` runs the tests and builds the Steam Deck / Linux and Windows versions (`.github/workflows/build.yml`).
+Download them from the Actions page: open the latest run and look under Artifacts. They are kept for 14 days.
+
+## Steam Deck
+
+Copy the AppImage to the Deck in Desktop Mode, make it executable (Properties, Permissions), then in Steam choose Games,
+Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/core/config.js` | Every gameplay number: board size, speeds, attack sizes |
+| `src/core/` | Headless engine |
+| `src/ai/bot.js` | CPU opponent; the skill table is at the top |
+| `src/client/` | Drawing, input, menus |
+| `src/client/audio.js` | Synthesized sound effects and music; the songs are note lists at the top |
+| `src/themes/` | Everything that belongs to a theme: cast, sprites and backgrounds (see Themes below) |
+| `src/shared/lessons.js` | The tutorial: every line, board and goal, in order |
+| `src/shared/campaign.js` | Adventure mode: order of battles and difficulty curve |
+| `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
+| `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
+| `src/client/title.js` | Title screen and VS splash |
+| `src/net/` | Online play, client side |
+| `server/` | Match server: lobbies, ratings, skill-based queue, rooms (`hub.js` is the core) |
+| `headless/cli.js` | Terminal runner |
+| `deploy/` | Builds the one-file installer for a hosted server |
+| `desktop/main.cjs` | Desktop window |
+| `debug/` | Phone buttons and test tools. Debug builds only |
+
+## Clear timing
+
+`RULES.timing` in `src/core/config.js` picks the rhythm of a match. `classic` flashes, holds a face and pops
+blocks one by one, like the 1996 SNES game. `quick` removes everything in 0.083 s. For online play, the
+server and both players must use the same setting.
+
+## Pace
+
+All in `src/core/config.js`: `RISE_PERIODS` (rising speed), `LOW_ROWS` (how short a stack may get before it refills),
+`comboPush` and `chainPush` (shoves). `makeRow` in `src/core/board.js` decides how many easy matches new rows contain.
+
+## Power-ups
+
+Their numbers are in `src/core/config.js` under "Power-ups"; how often they arrive is `POWER_ROWS`. The rules are in
+`src/core/board.js`, the names in `src/client/sprites.js`, the icons in `src/client/blocks.js` (small) and `icons.js` (large).
+
+## Controls
+
+Keyboard and controller defaults are at the top of `src/client/input.js`; players change both under Options. Controllers
+use the browsers' standard button numbers, so one layout covers Xbox, PlayStation and Nintendo pads and only the names shown differ:
+
+| | Xbox | PlayStation |
+| --- | --- | --- |
+| Swap | A | Cross |
+| Rotate | X | Square |
+| Power-up | B | Circle |
+| Raise | RT | R2 |
+| Pause | Menu | Options |
+| Move | D-pad or left stick | D-pad or left stick |
+
+The mouse also works on a keyboard setup: left click swaps, right click rotates. It never moves the selector.
+
+## Score
+
+`matchScore` in `src/core/config.js`: 100 for three blocks, 200 for four and so on, times a chain
+multiplier (`CHAIN_MULT`: 1, 4, 12, 32, 80, 200, 500, 1000 ...). It never affects play.
+The bar and the flying points are in `src/client/score.js`. Adventure adds up the battles you win; best runs and best
+CPU wins are kept for each difficulty on the player's device.
+
+## Debug overlay
+
+    npm run build:debug       writes dist/stack-attack-debug.html, open it on a phone
+    npm run start:debug       desktop window with the overlay
+
+The normal build never includes it, and nothing in `src/` refers to it. To remove it for good, delete `debug/`.
+
+## Online play
+
+One computer runs the match server; everyone connects to it from **Vs Player**.
+
+- In the desktop game, choose **Host on this computer**. The screen shows the address others enter. The firewall
+  must allow port 8080, and players outside your network need that port forwarded or a hosted server.
+- Or run it alone: `npm run server`, then open http://localhost:8080 in two browser windows.
+- To set a permanent address, put it in `src/client/settings.js`.
+
+On the claude.ai page there is no server: `src/net/room.js` links players who both have the page open.
+
+### Hosted server
+
+`npm run build:server` writes `dist/install-server.sh`: the match server and the browser version of the game in one
+file. On a fresh Debian 13 server:
+
+    scp install-server.sh root@SERVER_IP:
+    ssh root@SERVER_IP bash install-server.sh
+
+Run the same two commands to update; ratings are kept in `/var/lib/stack-attack`. Put `ws://SERVER_IP:8080` in
+`src/client/settings.js` before building the desktop game so players never type an address. Logs:
+`journalctl -u stack-attack`. Update the server and the game together whenever `PROTOCOL` changes.
+
+Lobby matches are friendly. CPUs never appear in lobbies or quick match. Quick match pairs players by rating, starting at 75 points either way and widening the
+longer you wait. Only button presses cross the network: both players and the server run the same match, and the
+server decides the winner. Raise `PROTOCOL` in `src/net/protocol.js` whenever game rules change.
+
+Before a public launch it still needs real accounts, hosting with TLS (`wss://`), a database in place of
+`ratings.json` (replace `FileStore`), reconnecting after a dropped connection, and defence against bots.
+
+## Themes
+
+A theme is a folder in `src/themes` with four files: `cast.js` (names, lines, stage colors), `art.js` (sprites and
+cosmetic anchors, arms and legs), `blocks.js` (the four
+blocks and the stone) and `scenes.js` (stage backgrounds, foreground plants, the title screen, the adventure
+path and the Powers page wall). To add Desert or Arctic:
+
+1. Copy `src/themes/jungle` and redraw what is inside. Keep the same exports; give every character a new id.
+2. List it in `src/themes/index.js` and `src/themes/art.js`.
+3. Set `ACTIVE` to its name. `npm test` checks that nothing is missing.
+
+Character calls are in `voice()` in `src/client/audio.js`, by character id.
+
+## Characters and cosmetics
+
+Characters are 40 x 40 pixel art in `src/themes/jungle/art.js`, built with the tools in `src/client/pixels.js`. Bodies are
+plain so cosmetics can be layered on: `ANCHORS` gives each animal's head, eye and neck positions, and
+`pixelsFor(id, mood, wear)` draws any list of `{ paint(pixels, anchors, mood) }` items over the sprite. The boss has no
+anchors. `test/characters.test.js` shows a one-line headband.

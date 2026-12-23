@@ -1,0 +1,68 @@
+{
+  "name": "stack-attack",
+  "version": "0.3.0",
+  "description": "Puzzle battle game with a headless, deterministic engine. Windows and Linux.",
+  "author": "Stack Attack",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "test": "node --test",
+    "sim": "node headless/cli.js",
+    "server": "node server/server.js",
+    "build": "node build.js",
+    "build:server": "node deploy/build.js",
+    "build:debug": "node build.js --debug",
+    "start": "npm run build && electron .",
+    "start:debug": "npm run build:debug && electron . --debug",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "dist:deck": "npm run build && electron-builder --linux AppImage --x64"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "build": {
+    "appId": "game.stackattack.desktop",
+    "productName": "Stack Attack",
+    "publish": null,
+    "files": [
+      "desktop/**",
+      "server/**",
+      "src/**",
+      "dist/stack-attack.html",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Game",
+      "syncDesktopName": true,
+      "artifactName": "Stack-Attack-${version}.${ext}"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "icon": "desktop/icon.png"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource/jersey-20": "^5.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "desktopName": "stack-attack.desktop"
+}
