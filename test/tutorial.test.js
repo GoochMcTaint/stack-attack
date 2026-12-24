@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson, STEPS, PARTS } from '../src/shared/lessons.js';
-import { BTN } from '../src/core/config.js';
+import { BTN, POWERS } from '../src/core/config.js';
 
 // Does what each step asks, one tap every few ticks, like a careful player.
 function hand(L, t) {
@@ -44,4 +44,24 @@ test('tutorial: teaches a real match, combo, chain, shove, stone, bomb and freez
   while (!L.over) { if (L.paused) { L.next(); continue; } L.tick(hand(L, t++)); for (const [i, b] of L.match.boards.entries()) for (const e of b.events) { kinds.add(i + e.type); if (!i && e.type === 'clear') { best.size = Math.max(best.size, e.size); best.chain = Math.max(best.chain, e.chain); } } }
   assert.ok(best.size >= 5 && best.chain >= 2);
   for (const k of ['0swap', '0clear', '0raise', '0break', '0bomb', '0collect', '0hit', '1shoved', '1hit', '1land']) assert.ok(kinds.has(k), k);
+});
+
+test('tutorial: nothing the player raises or shoves is taken back afterwards', () => {
+  const L = new Lesson(); let t = 0, up = 0; const look = (b) => b.grid.map((r) => r.map((k) => k?.c ?? (k ? 'g' : '.')).join('')).join('/');
+  while (!L.over) {
+    const mine = look(L.me), theirs = look(L.rival), at = L.index;
+    if (L.paused) L.next();
+    else { L.tick(hand(L, t++)); up += L.me.events.filter((e) => e.type === 'raise').length; if (L.index !== at) continue; }
+    if (L.over) break;
+    assert.equal(look(L.rival) === theirs || L.index === at, true, `the coach's board changed at step ${L.index}`);
+    if (STEPS[at].part === 'Raising' && L.index !== at) assert.equal(look(L.me), mine);
+  }
+  assert.equal(up, 3); assert.ok(L.rival.grid.filter((r) => r.some(Boolean)).length > 6, 'the stone and the shove are still there');
+  assert.ok(!STEPS[STEPS.findIndex((s) => s.part === 'Raising') + 1].board, 'the next lesson carries on with the same tiles');
+});
+
+test('tutorial: holding raise brings up three rows and no more, and the coach attacks with Colorblind', () => {
+  const L = new Lesson(), hits = new Set(); let t = 0, up = 0;
+  while (!L.over) { if (L.paused) { L.next(); continue; } L.tick(L.step.rows ? BTN.RAISE : hand(L, t++)); for (const e of L.me.events) { if (e.type === 'raise') up++; if (e.type === 'hit') hits.add(POWERS[e.kind]); } }
+  assert.equal(up, 3); assert.deepEqual([...hits], ['colorblind']);
 });

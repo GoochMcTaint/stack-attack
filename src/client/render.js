@@ -17,6 +17,7 @@ export const FONT = '"Stack Pixel","Trebuchet MS",sans-serif';
 export const textStep = (dpr) => 28 / 3 / dpr;
 export const textSize = (size, dpr) => { const q = textStep(dpr), n = Math.max(1, Math.round(size * 1.26 / q)); return (n * q < 13 ? n + 1 : n) * q; };
 const SHOWN = 13; // rows in view on a screen of ordinary shape. The board has more: the view follows the stack up.
+const ARRIVE = 88; // tutorial: ticks from the selector being thrown to it landing
 const SLOW = 2.2, COLLAPSE = 2.7; // the losing stack: seconds it takes to fall, and until the results. Slow on purpose.
 export const ENDING = COLLAPSE * 1000;
 
@@ -37,7 +38,8 @@ export class Renderer {
     this.g = canvas.getContext('2d');
     this.insets = { left: 0, right: 0, top: 0, bottom: 0 }; // screen edges to keep clear
     this.stage = { chars: ['pip', 'jinx'], home: 'pip', wear: [[], []] }; // by slot: left board, right board
-    this.hint = null; // tutorial: { x, y, v } tiles to point at on the player's board
+    this.hint = null; // tutorial: { x, y, v } tiles to light up on the player's board
+    this.guide = null; // tutorial: { mine, rival } whose selector shows, { you } tag on yours, { from } when it was thrown
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.side = 0; // the local player's board: always drawn on the left
     this.score = new ScoreBars(this);
@@ -49,7 +51,7 @@ export class Renderer {
   get tally() { return this.score.tally; } // points that landed since last asked, for sound
   setInsets(i) { Object.assign(this.insets, i); this.layout(); }
   setStage(chars, home, wear = [[], []]) { this.stage = { chars, home, wear }; this.layout(); }
-  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; this.pose = [0, 1].map(() => ({ hit: 0, toss: 0 })); this.ended = 0; }
+  reset() { this.guide = null; this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; this.pose = [0, 1].map(() => ({ hit: 0, toss: 0 })); this.ended = 0; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
@@ -121,6 +123,7 @@ export class Renderer {
   // Turn engine events into short decorative effects. They never pause the game.
   collect(match) {
     this.age++; this.boards = match.boards; this.follow(match); this.score.collect(match);
+    if (!this.calm && this.guide?.from + ARRIVE === this.age) this.shake[this.side] = 18;
     match.boards.forEach((b, i) => {
       const born = b.rowsRisen;
       for (const e of b.events) {
@@ -216,6 +219,7 @@ export class Renderer {
     match.boards.forEach((b, i) => this.fighter(b, i, info, match));
     match.boards.forEach((b, i) => this.slot(b, i, info));
     this.fly(match, info);
+    this.arrival(match, info);
     this.score.draw(match, info);
     // Attacks fly from the match to the rival's queue.
     if (!this.calm) for (const o of this.orbs) {
@@ -391,12 +395,14 @@ export class Renderer {
         ...acting(this, b, i).filter(([n]) => n !== 'nap').map(([n, left, total]) => [ABILITIES[n].bar, left / total, ABILITIES[n].deep, ABILITIES[n].color]), ...(b.tricked ? [['Next power-up tricked', 1, ABILITIES.tricky.deep, ABILITIES.tricky.color]] : [])];
       for (const [text, part, fill, ink] of bars) { g.fillStyle = '#1e1728'; g.fillRect(w.x + 4 * k, y, bw - 8 * k, 16 * k); g.fillStyle = fill; g.fillRect(w.x + 6 * k, y + 2 * k, (bw - 12 * k) * part, 12 * k); g.fillStyle = '#ffffff40'; g.fillRect(w.x + 6 * k, y + 2 * k, (bw - 12 * k) * part, 3 * k); this.label(text, w.x + bw / 2, y + 8.5 * k, Math.min(13 * k, bw / text.length * 1.7), ink); y += 18 * k; }
     }
-    const h = i === info.side ? this.hint : null, there = h && h.x === b.cursor.x && h.y === b.cursor.y && !!h.v === b.cursor.vertical;
+    const guide = this.guide, own = i === info.side, shown = !guide || (own ? guide.mine && !this.arriving : guide.rival);
+    const h = own && shown ? this.hint : null, there = h && h.x === b.cursor.x && h.y === b.cursor.y && !!h.v === b.cursor.vertical;
+    if (h) this.spotlight(h, b, px, py, w, bw, bh, there, tileOf);
     g.save(); g.beginPath(); g.rect(w.x - s, w.y - s, bw + s * 2, bh + s * 1.3); g.clip();
-    if (h) this.point(h, px, py, there);
-    if (match.winner === null) {
+    if (match.winner === null && shown) {
       if (b.roar > 0 && !this.calm) g.translate(Math.sin(this.age * 2.7) * s * 0.17, Math.cos(this.age * 3.3) * s * 0.12);
-      deathRoll(this, b, well); this.cursor(b.cursor, px, py, !!h);
+      deathRoll(this, b, well); this.cursor(b.cursor, px, py, own && !!guide);
+      if (own && guide?.you) this.you(b.cursor, px, py);
       const c = b.cursor; onCursor(this, b, px(c.x), py(c.y + (c.vertical ? 1 : 0)), s * (c.vertical ? 1 : 2), s * (c.vertical ? 2 : 1));
     }
     if (b.freeze > 0) this.ice(b.cursor, px, py);
@@ -604,24 +610,53 @@ export class Renderer {
     });
   }
 
-  // Tutorial: four corner brackets around the target and a bouncing arrow. They sit outside the tiles and
-  // under the selector, so the selector is never hidden. Green means "right here".
-  point(h, px, py, there) {
-    const g = this.g, s = this.s, w = (h.v ? 1 : 2) * s, H = (h.v ? 2 : 1) * s, t = this.calm ? 0 : performance.now() / 1000, beat = Math.floor(t * 3) % 2, out = s * (beat ? 0.42 : 0.28);
-    const x = px(h.x) - out, y = py(h.y + (h.v ? 1 : 0)) - out, x2 = x + w + out * 2, y2 = y + H + out * 2, len = s * 0.5, color = there ? '#7dff6a' : '#ffe14a';
-    g.save(); g.lineCap = 'butt'; g.lineJoin = 'miter';
-    for (const [c, lw] of [['#1e1728', s * 0.36], [color, s * 0.18]]) {
-      const e = c === color ? 0 : s * 0.09;
-      g.strokeStyle = c; g.lineWidth = lw; g.beginPath();
-      for (const [a, b, i, j] of [[x, y, 1, 1], [x2, y, -1, 1], [x, y2, 1, -1], [x2, y2, -1, -1]]) { g.moveTo(a + i * (len + e), b); g.lineTo(a, b); g.lineTo(a, b + j * (len + e)); }
-      g.stroke();
+  // Tutorial: the board goes dark except for the tiles to move, which swell in turn under a bouncing arrow.
+  // No outline, or it would look like a second selector. Once the selector is there they flash.
+  spotlight(h, b, px, py, w, bw, bh, there, tileOf) {
+    const g = this.g, s = this.s, cells = [[h.x, h.y], h.v ? [h.x, h.y + 1] : [h.x + 1, h.y]], t = this.calm ? 0 : performance.now() / 1000, beat = Math.floor(t * 3) % 2;
+    g.fillStyle = there ? '#0a061450' : '#0a06148c'; g.fillRect(w.x, w.y, bw, bh);
+    g.save(); g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip();
+    b.grid.forEach((r, y) => r.forEach((k, x) => { if (k?.c >= C.POWER_BASE && k.s === IDLE) g.drawImage(tileOf(k.c, false), px(x), py(y), s, s); })); // power-ups stay lit too
+    cells.forEach(([x, y], n) => {
+      const k = b.grid[y][x]; if (!k || k.g || k.s !== IDLE) return;
+      const z = s * (1 + 0.12 * Math.max(0, Math.sin(t * 6 + n * Math.PI))), cx = px(x) + s / 2, cy = py(y) + s / 2;
+      g.drawImage(tileOf(k.c, false), cx - z / 2, cy - z / 2, z, z);
+      if (there && beat) { g.fillStyle = '#ffffff73'; g.fillRect(cx - z / 2, cy - z / 2, z, z); }
+    });
+    g.restore();
+    if (!there) this.arrow(px(h.x) + (h.v ? 1 : 2) * s / 2, py(h.y + (h.v ? 1 : 0)) - s * (beat ? 0.4 : 0.18), '#7dff6a');
+  }
+  arrow(cx, tip, color) { // stepped, so it matches the pixel art
+    const g = this.g, u = Math.max(2, Math.round(this.s * 0.16)), rows = [1, 3, 5, 7, 3, 3, 3];
+    rows.forEach((n, k) => { g.fillStyle = '#1e1728'; g.fillRect(cx - (n / 2 + 1) * u, tip - (k + 2) * u, (n + 2) * u, 3 * u); });
+    rows.forEach((n, k) => { g.fillStyle = color; g.fillRect(cx - n / 2 * u, tip - (k + 1) * u, n * u, u + 0.5); });
+  }
+  // A tag riding above the selector.
+  you(c, px, py) {
+    const g = this.g, s = this.s, w = c.vertical ? 1 : 2, x = px(c.x) + w * s / 2, y = py(c.y + (c.vertical ? 1 : 0)) - s * (this.calm || this.age % 40 < 20 ? 0.24 : 0.36), u = Math.max(1, Math.round(s * 0.09)), W = s * 1.5, H = s * 0.8;
+    g.fillStyle = '#1e1728'; g.fillRect(x - W / 2 - u, y - H - u * 3, W + u * 2, H + u * 2); g.fillRect(x - u * 3, y - u, u * 6, u); g.fillRect(x - u * 2, y, u * 4, u);
+    g.fillStyle = '#ffe14a'; g.fillRect(x - W / 2, y - H - u * 2, W, H); g.fillRect(x - u * 2, y - u * 2, u * 4, u); g.fillRect(x - u, y - u, u * 2, u);
+    this.label('You', x, y - H / 2 - u * 1.6, s * 0.74, '#1e1728', 'center', null);
+  }
+  // Tutorial: the player's character throws the selector, which swoops around the board and slams into place.
+  arrive() { this.guide.from = this.age; this.pose[this.side].toss = 28; }
+  get arriving() { return this.guide?.from !== undefined && !this.calm && this.age - this.guide.from < ARRIVE; }
+  arrival(match, info) {
+    if (this.guide?.from === undefined || this.calm) return;
+    const g = this.g, s = this.s, i = info.side, w = this.wells[0], c = match.boards[i].cursor, t = this.age - this.guide.from;
+    const ex = w.x + (c.x + 1) * s, ey = this.middle(i, c.y), sx = this.wings[0].x + s, sy = w.y + s * this.rows - s * 1.6;
+    if (t < ARRIVE) {
+      for (const lag of [12, 9, 6, 3, 0]) {
+        const p = (t - 8 - lag) / (ARRIVE - 8); if (p <= 0) continue;
+        const left = 1 - p * p * (3 - 2 * p), a = p * Math.PI * 2, dx = (sx - ex) * left, dy = (sy - ey) * left, z = 1 + Math.sin(Math.min(1, p * 1.1) * Math.PI) * 0.8;
+        g.save(); g.globalAlpha = lag ? 0.4 - lag * 0.026 : 1; g.translate(ex + dx * Math.cos(a) - dy * Math.sin(a), ey + dx * Math.sin(a) + dy * Math.cos(a)); g.rotate(Math.round(left * 24) * Math.PI / 6); g.scale(z, z);
+        this.cursor({ x: 0, y: 0, vertical: false }, () => -s, () => -s / 2, true); g.restore();
+      }
+      return;
     }
-    if (!there) { // stepped, so it matches the pixel art
-      const u = Math.max(2, Math.round(s * 0.16)), cx = px(h.x) + w / 2, tip = y - s * (beat ? 0.55 : 0.3);
-      const rows = [1, 3, 5, 7, 3, 3, 3];
-      rows.forEach((n, k) => { g.fillStyle = '#1e1728'; g.fillRect(cx - (n / 2 + 1) * u, tip - (k + 2) * u, (n + 2) * u, 3 * u); });
-      rows.forEach((n, k) => { g.fillStyle = color; g.fillRect(cx - n / 2 * u, tip - (k + 1) * u, n * u, u + 0.5); });
-    }
+    const q = (t - ARRIVE) / 26; if (q >= 1) return; // where it lands: a white flash and a square ring thrown outward
+    g.save(); g.globalAlpha = 1 - q; if (q < 0.4) { g.fillStyle = '#fff'; g.fillRect(ex - s, ey - s / 2, s * 2, s); }
+    for (const [d, color] of [[0, '#ffe14a'], [0.5, '#ffffff']]) { const o = s * (0.2 + q * 2.6 + d); g.strokeStyle = color; g.lineWidth = s * 0.2 * (1 - q) + 1; g.strokeRect(ex - s - o, ey - s / 2 - o, s * 2 + o * 2, s + o * 2); }
     g.restore();
   }
 
@@ -684,14 +719,16 @@ export class Renderer {
     this.label(word, 0, 3 * k, (word.length > 9 ? 78 : 104) * k); g.restore();
   }
 
-  // The selector: a dotted outline around the two chosen blocks.
+  // The selector: a dotted outline around the two chosen blocks. bold: it flashes, for the tutorial.
   cursor(c, px, py, bold = false) {
     const g = this.g, s = this.s, w = c.vertical ? 1 : 2, h = c.vertical ? 2 : 1;
     const x = px(c.x), y = py(c.y + h - 1), lw = Math.max(2, s * 0.13);
     const out = this.calm || this.age % 32 < 16 ? 0 : s * 0.05; // gentle two-step pulse
     g.save();
+    const lit = bold && (this.calm || this.age % 24 < 12);
+    if (bold) { g.fillStyle = lit ? '#ffe14a70' : '#ffffff1c'; g.fillRect(x, y, w * s, h * s); }
     g.lineCap = 'round';
-    for (const [color, width] of [['#12101c', lw * (bold ? 2.5 : 1.9)], ['#ffffff', lw * (bold ? 1.35 : 1)]]) {
+    for (const [color, width] of [['#12101c', lw * (bold ? 2.7 : 1.9)], [lit ? '#ffe14a' : '#ffffff', lw * (bold ? 1.6 : 1)]]) {
       g.beginPath(); g.roundRect(x - out, y - out, w * s + out * 2, h * s + out * 2, s * 0.2);
       const len = 6 * s + out * 8 - (8 - 2 * Math.PI) * s * 0.2; // perimeter, so dots meet evenly
       g.setLineDash([0.01, len / 24 - 0.01]);

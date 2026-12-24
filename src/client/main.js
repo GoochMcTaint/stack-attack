@@ -728,13 +728,16 @@ export function createApp() {
   }
   function endTutorial(done) {
     if (done) { save('learned', true); progress.tutorial = true; earned(); }
-    $('coach').hidden = true; view.hint = null; lesson = null; app.match = null; app.mode = 'menu'; show('title');
+    $('coach').hidden = true; view.hint = view.guide = null; lesson = null; app.match = null; app.mode = 'menu'; show('title');
   }
   function paintLesson() {
     if (shownStep === lesson.index) return;
     shownStep = lesson.index; const s = lesson.step;
     input.clear(); typed = 0;
     view.hint = s.type === 'do' ? s.target || null : null;
+    const past = (k) => STEPS.slice(0, lesson.index + 1).some((x) => x[k]);
+    view.guide = { mine: past('arrive'), rival: past('rival'), you: !!s.you, from: view.guide?.from };
+    if (s.arrive) { view.arrive(); audio.power('launch'); }
     $('coach').classList.toggle('play', s.type !== 'read');
     if (s.type === 'watch') { typed = 1e6; return; } // keep the last words up while things play out
     $('coachPart').textContent = STEPS.slice(0, lesson.index + 1).findLast((x) => x.part).part;
@@ -911,11 +914,12 @@ export function createApp() {
     else if (app.mode === 'play') m.step(...app.bots.map((b, i) => (b ? b.update(m.boards[i]) : held())));
     else if (app.mode === 'tutorial') {
       if (lesson.paused) return; // time stands still while the coach talks
-      const at = m.tick; const bits = input.bits(); lesson.tick(readyAt || lesson.step.type === 'watch' ? bits : 0);
+      const at = m.tick; const bits = input.bits(); const flying = view.arriving; lesson.tick((readyAt && !flying) || lesson.step.type === 'watch' ? bits : 0);
+      if (lesson.saw('swap')) view.hint = null; // done with those: let the match be seen
       if (lesson.nudge) { nudgeFor = 40; audio.power('stuck'); }
       if (m.tick === at) return;
     } else return;
-    view.collect(m); tally();
+    const flew = view.arriving; view.collect(m); tally(); if (flew && !view.arriving) audio.play('thud', { size: 6 });
     if (app.mode === 'tutorial') { soundEvents(audio, m, 0, app.chars); for (const b of m.boards) b.events = []; return paintLesson(); }
     if (!overAt) sounds(m); // the match keeps drawing after it ends, but its last sounds play once
     for (const b of m.boards) b.events = []; // handled
