@@ -36,7 +36,9 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // Saved on this device. Everything still works when storage is unavailable.
 const load = (k, or) => { try { return JSON.parse(localStorage.getItem('stack-attack:' + k)) ?? or; } catch { return or; } };
-const save = (k, v) => { try { localStorage.setItem('stack-attack:' + k, JSON.stringify(v)); } catch { /* private mode */ } };
+const save = (k, v) => { try { localStorage.setItem('stack-attack:' + k, JSON.stringify(v)); keep(); } catch { /* private mode */ } };
+let keeping = 0;
+const keep = () => { if (globalThis.desktop?.saved) { clearTimeout(keeping); keeping = setTimeout(globalThis.desktop.saved, 150); } }; // the desktop app writes to disk, once for several saves in a row
 
 export function createApp() {
   const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), audio = new Audio();
@@ -561,7 +563,7 @@ export function createApp() {
   $('wipe').onclick = () => show('wiping');
   $('wipeNow').onclick = () => {
     try { for (const k of Object.keys(localStorage)) if (k.startsWith('stack-attack:')) localStorage.removeItem(k); } catch { /* nothing was stored */ }
-    location.reload();
+    globalThis.desktop?.saved?.(); location.reload();
   };
 
   // ---- the Powers page ---------------------------------------------------

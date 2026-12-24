@@ -20,6 +20,8 @@ ipcMain.handle('host', async () => {
   return { port: server.port, addresses };
 });
 ipcMain.on('exit', () => app.quit());
+// Chromium keeps saves in memory for a minute or more. Steam closes games without warning, so write them out at once.
+ipcMain.on('saved', (e) => e.sender.session.flushStorageData());
 
 // Updating, for the AppImage only. Every answer is { error } or what the Options page asked for.
 const self = process.env.APPIMAGE;
