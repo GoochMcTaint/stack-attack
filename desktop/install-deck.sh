@@ -1,14 +1,13 @@
 #!/bin/bash
-# Installs the newest Stack Attack on a Steam Deck, or updates it. Run it with KEY set to a read-only GitHub token.
-# The token is saved so the game's own update button can use it. Saved games are kept.
+# Installs the newest Stack Attack on a Steam Deck, or updates it. Saved games are kept.
 set -euo pipefail
 repo=https://api.github.com/repos/GoochMcTaint/stack-attack
-app="$HOME/Applications/Stack-Attack.AppImage" keyfile="$HOME/.config/stack-attack-update/key"
+app="$HOME/Applications/Stack-Attack.AppImage"
 menu="$HOME/.local/share/applications/stack-attack.desktop" icon="$HOME/.local/share/icons/stack-attack.png"
-get() { curl -fsSL -H "Authorization: Bearer $KEY" -H "Accept: $1" "${@:3}" "$2"; }
+get() { curl -fsSL -H "Accept: $1" "${@:3}" "$2"; }
 
-mkdir -p "$(dirname "$app")" "$(dirname "$keyfile")" "$(dirname "$menu")" "$(dirname "$icon")"
-release=$(get application/vnd.github+json "$repo/releases/latest") || { echo "GitHub did not accept that key."; exit 1; }
+mkdir -p "$(dirname "$app")" "$(dirname "$menu")" "$(dirname "$icon")"
+release=$(get application/vnd.github+json "$repo/releases/latest") || { echo "Could not reach the Stack Attack downloads on GitHub. Try again in a few minutes."; exit 1; }
 read -r version url sum < <(python3 -c '
 import json, sys
 r = json.load(sys.stdin); a = next(k for k in r["assets"] if k["name"] == "Stack-Attack.AppImage")
@@ -18,7 +17,7 @@ trap 'rm -f "$app.part"' EXIT
 get application/octet-stream "$url" --no-silent --progress-bar -o "$app.part"
 echo "$sum  $app.part" | sha256sum --check --quiet
 chmod +x "$app.part"; mv "$app.part" "$app"
-(umask 077; printf '%s\n' "$KEY" > "$keyfile"); chmod 600 "$keyfile"
+rm -f "$HOME/.config/stack-attack-update/key" # version 0.8.1 needed one
 
 get application/vnd.github.raw+json "$repo/contents/desktop/icon.png" -o "$icon"
 cat > "$menu" <<EOF
