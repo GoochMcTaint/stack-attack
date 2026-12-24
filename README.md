@@ -17,12 +17,19 @@ Needs Node.js 20 or newer.
 ## Automatic builds
 
 Every push to `main` runs the tests and builds the Steam Deck / Linux and Windows versions (`.github/workflows/build.yml`).
-Download them from the Actions page: open the latest run and look under Artifacts. They are kept for 14 days.
+Each new version number in `package.json` becomes a release with `Stack-Attack.AppImage` and `Stack-Attack-Setup.exe`.
 
 ## Steam Deck
 
-Copy the AppImage to the Deck in Desktop Mode, make it executable (Properties, Permissions), then in Steam choose Games,
-Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11.
+`desktop/install-deck.sh` downloads the newest release to `~/Applications`, adds it to Steam and saves the update key. After
+that, Options has a **Check for updates** button (`desktop/update.cjs`) that replaces the file and restarts the game.
+
+This repository is private, so both need a key: a fine-grained GitHub token for this repository only, with read-only
+**Contents** access. It is kept in `~/.config/stack-attack-update/key`. When it expires, run the install command again:
+
+    read -rsp "Key: " KEY; echo; export KEY; curl -fsSL -H "Authorization: Bearer $KEY" -H "Accept: application/vnd.github.raw+json" https://api.github.com/repos/GoochMcTaint/stack-attack/contents/desktop/install-deck.sh | bash
+
+The game opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11. The Windows version has no update button yet.
 
 ## Where things are
 

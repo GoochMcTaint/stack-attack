@@ -1,5 +1,6 @@
 # Runs the tests on every change, then builds the Steam Deck / Linux and Windows versions.
-# Finished files are under the run's "Artifacts" on the Actions page.
+# On main, the finished files become a release, which is where the game looks for updates. A new version number in
+# package.json makes a new release; pushing without one replaces the files of the current release.
 name: Build
 on:
   push:
@@ -40,3 +41,20 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
+  release:
+    needs: app
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: |
+          mv files/*.AppImage Stack-Attack.AppImage; mv files/*.exe Stack-Attack-Setup.exe
+          tag="v$(jq -r .version package.json)"
+          if gh release view "$tag" > /dev/null 2>&1; then gh release upload "$tag" Stack-Attack.AppImage Stack-Attack-Setup.exe --clobber
+          else gh release create "$tag" Stack-Attack.AppImage Stack-Attack-Setup.exe --target "$GITHUB_SHA" --title "Stack Attack ${tag#v}" --notes "$(git log -1 --format=%B)"; fi

@@ -471,6 +471,28 @@ export function createApp() {
   };
   const openOptions = (from) => () => { optionsFrom = from; listening = null; tab = device === 'pad' ? 'pad' : 'keys'; paintKeys(); show('options'); $('options').querySelector('input').focus({ preventScroll: true }); };
 
+  // Updates: only in the Steam Deck / Linux app. One button that walks through check, download and restart.
+  $('version').textContent = VERSION;
+  const updates = globalThis.desktop?.update;
+  if (updates) {
+    const step = (note, text, next) => { $('updateNote').textContent = note; $('update').textContent = text; $('update').disabled = !next; $('update').onclick = next; if (next && app.screen === 'options' && document.activeElement === document.body) $('update').focus({ preventScroll: true }); };
+    const check = async () => {
+      step('Asking GitHub', 'Checking', null);
+      const r = await updates.check();
+      if (r.error) return step(r.error, 'Check again', check);
+      if (!r.version) return step('You have the newest version.', 'Check again', check);
+      step(`Version ${r.version} is out. Your progress is kept.`, `Update (${Math.round(r.size / 1e6)} MB)`, fetchIt);
+    };
+    const fetchIt = async () => {
+      step('Downloading. You can keep playing.', '0%', null);
+      const r = await updates.get();
+      if (r.error) return step(r.error, 'Try again', check);
+      step('The update is ready.', 'Restart now', () => updates.restart());
+    };
+    updates.onProgress((p) => { $('update').textContent = `${p}%`; });
+    $('updates').hidden = false; step('', 'Check for updates', check);
+  }
+
   // ---- the Powers page ---------------------------------------------------
   // A grid of portraits. Whichever is highlighted is shown large, with what it does.
   const icons = POWER_LOOK.map((p, i) => pixelPower(i));

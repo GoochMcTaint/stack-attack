@@ -148,6 +148,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:24px;background:var(--red)
 #keys button{--b:#ecdcae;--d:#c9a95c;min-height:36px;margin:4px 4px 8px;padding:2px;font-size:20px;color:var(--text);box-shadow:-4px 0 0 var(--b),4px 0 0 var(--b),0 -4px 0 var(--b),0 4px 0 var(--d)}
 #keys button.wait{--b:var(--red);color:#fff}
 #keyHint{min-height:26px;margin:0 0 6px}
+#updateNote:empty{display:none}
 #endArt{width:100%;display:block;margin-bottom:14px}#endHow{color:#6b5a2c;font-size:19px}
 dl{margin:8px 0 16px;display:grid;gap:4px;text-align:left}
 dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:3px dotted #d9c48d;padding-bottom:3px}
