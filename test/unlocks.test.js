@@ -18,7 +18,7 @@ test('everything starts locked, with a goal that can be read and reached', () =>
   }
   assert.equal(new Set(ITEMS.map((k) => describe(k.unlock))).size, ITEMS.length, 'no two items share a goal');
   for (const c of PLAYABLE) { for (const l of ['easy', 'medium', 'hard']) { win(p, c.id, l, 2); win(p, BOSS.id, l); storyDone(p, { hero: c.id, level: l, flawless: true }); } }
-  p.tutorial = true; battleDone(p, { won: false, rival: 'pip', level: 'easy', stats: { bestChain: 9, bestCombo: 9, score: 1e6, used: 30 } }); battleDone(p, { won: true, rival: 'pip', level: 'easy', seconds: 100, stats: { ...none, peril: true } });
+  p.tutorial = true; battleDone(p, { won: false, rival: 'pip', level: 'easy', stats: { bestChain: 9, bestCombo: 9, score: 1e6, used: 30 } }); battleDone(p, { won: true, rival: 'pip', level: 'easy', seconds: 50, stats: { ...none, peril: true } });
   assert.equal(claim(p).length, ITEMS.length); assert.deepEqual(claim(p), [], 'each item is announced once');
 });
 
@@ -39,8 +39,8 @@ test('a damaged save loads as far as it makes sense', () => {
 
 test('streaks, quick wins, comebacks and power-ups', () => {
   const p = cleanProgress(null), play = (won, seconds, stats) => battleDone(p, { won, rival: 'pip', level: 'easy', seconds, stats: { ...none, ...stats } });
-  play(true, 300); play(true, 300); play(false, 20, { peril: true, used: 24 }); play(true, 120); assert.ok(!['bowtie', 'scarf', 'cape', 'backpack'].some((id) => has(p, id)));
-  play(true, 119.2, { used: 1 }); assert.ok(!has(p, 'scarf'), 'rounded up to 120'); assert.ok(has(p, 'backpack')); play(true, 90, { peril: true }); for (const id of ['bowtie', 'scarf', 'cape']) assert.ok(has(p, id), id);
+  play(true, 300); play(true, 300); play(false, 20, { peril: true, used: 24 }); play(true, 60); assert.ok(!['bowtie', 'scarf', 'cape', 'backpack'].some((id) => has(p, id)));
+  play(true, 59.2, { used: 1 }); assert.ok(!has(p, 'scarf'), 'rounded up to 60'); assert.ok(has(p, 'backpack')); play(true, 45, { peril: true }); for (const id of ['bowtie', 'scarf', 'cape']) assert.ok(has(p, id), id);
   assert.deepEqual(cleanProgress(JSON.parse(JSON.stringify(p))), p, 'survives saving');
 });
 

@@ -17,11 +17,11 @@ const text = (b, n = 3) => b.grid.slice(0, n).reverse().map((r) => r.map((k) => 
 const run = (b, n, bits = 0) => { const out = []; for (let i = 0; i < n; i++) { const a = b.step(bits); if (a) out.push(a); } return out; };
 const press = (b, x, y, vertical = false) => { b.cursor = { x, y, vertical }; b.step(BTN.SWAP); };
 
-test('start: 8x24, six full rows, never three in a line', () => {
+test('start: 8 wide, 16 tall, four full rows, never three in a line', () => {
   for (let seed = 0; seed < 3000; seed++) {
     const b = new Board(seed);
     for (let y = 0; y < C.ROWS; y++) for (let x = 0; x < 8; x++) {
-      assert.equal(!!b.grid[y][x], y < 6);
+      assert.equal(!!b.grid[y][x], y < C.START_ROWS);
       const c = b.colorAt(x, y);
       if (c < 0) continue;
       assert.ok(!(b.colorAt(x + 1, y) === c && b.colorAt(x + 2, y) === c), `row match, seed ${seed}`);
@@ -52,7 +52,7 @@ test('selector stays on the board in both orientations', () => {
   run(b, 200, BTN.RIGHT); assert.equal(b.cursor.x, 6);
   b.step(BTN.ROTATE); run(b, 200, BTN.RIGHT); assert.equal(b.cursor.x, 7);
   b.step(BTN.ROTATE); assert.equal(b.cursor.x, 6);
-  b.step(0); b.step(BTN.ROTATE); run(b, 200, BTN.UP); assert.equal(b.cursor.y, 22);
+  b.step(0); b.step(BTN.ROTATE); run(b, 200, BTN.UP); assert.equal(b.cursor.y, C.ROWS - 2);
 });
 
 test('classic clear: flash, face, pop one by one, hover, fall', () => {
@@ -139,7 +139,7 @@ test('garbage drops, lands, and a match beside it cracks one row into blocks', (
 });
 
 test('garbage resting above the top loses the match', () => {
-  const b = make(Array.from({ length: 24 }, (_, i) => (i % 2 ? 'BYBYBYBY' : 'RGRGRGRG')));
+  const b = make(Array.from({ length: C.ROWS }, (_, i) => (i % 2 ? 'BYBYBYBY' : 'RGRGRGRG')));
   b.receive(8, 1); run(b, C.GARBAGE_DELAY_TICKS + 10);
   assert.equal(b.dead, true);
 });
@@ -215,8 +215,8 @@ test('shoves: 5+ combos and x4+ chains push the rival up by whole rows', () => {
 });
 
 test('a short stack refills quickly, a tall one does not', () => {
-  const low = new Board(1); for (let y = 2; y < 6; y++) low.grid[y].fill(null);
-  run(low, 200); assert.ok(low.grid[5].some(Boolean)); assert.ok(low.rowsRisen >= 4);
+  const low = new Board(1); for (let y = 1; y < C.LOW_ROWS; y++) low.grid[y].fill(null);
+  run(low, 200); assert.ok(low.grid[C.LOW_ROWS - 1].some(Boolean)); assert.ok(low.rowsRisen >= 3);
   const tall = new Board(1); run(tall, 200); assert.equal(tall.rowsRisen, 0);
 });
 

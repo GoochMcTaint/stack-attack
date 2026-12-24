@@ -10,7 +10,7 @@ import { POWER_LOOK, box, oval } from './sprites.js';
 
 const { COLS, ROWS } = C;
 export const FONT = '"Jersey 20","Trebuchet MS",sans-serif';
-const SHOWN = 19.2; // rows in view on a screen of ordinary shape. The board has more: the view follows the stack up.
+const SHOWN = 13; // rows in view on a screen of ordinary shape. The board has more: the view follows the stack up.
 const HEADER = 62 + BAR, FRAME = 9;
 
 function star(g, x, y, r, rot, fill) {

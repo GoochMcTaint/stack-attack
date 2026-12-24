@@ -1,9 +1,9 @@
 // Every gameplay number lives here. The engine runs at a fixed 60 ticks/second.
 export const TICKS_PER_SECOND = 60;
 export const COLS = 8;
-export const ROWS = 24;
+export const ROWS = 16;
 export const HIDDEN_ROWS = 4; // space above the visible board where garbage enters
-export const START_ROWS = 6;
+export const START_ROWS = 4;
 export const MATCH_MIN = 3; // blocks in a line needed to clear
 
 export const COLORS = ['red', 'blue', 'yellow', 'green']; // gorilla, bird, snake, frog
@@ -27,17 +27,17 @@ export const RULES = { timing: 'classic' }; // <- change to 'quick' to go back
 export const COUNTDOWN_TICKS = 150; // 3, 2, 1: the selector moves but nothing else does
 
 // Stop time: combos and chains hold the stack still. Raising by hand cancels it.
-export const DANGER_ROWS = 4; // this close to the top counts as danger
+export const DANGER_ROWS = 3; // this close to the top counts as danger
 export const DANGER_STOP = 2; // stops last this many times longer in danger
 export const comboStop = (n) => (n <= 3 ? 0 : Math.min(120, 30 + (n - 4) * 15));
 export const chainStop = (links) => Math.min(200, 40 + links * 25);
 
 // Stack rise: ticks per row, one entry per LEVEL_TICKS of match time.
 export const LEVEL_TICKS = 25 * TICKS_PER_SECOND;
-export const RISE_PERIODS = [420, 365, 315, 272, 235, 203, 176, 153, 133, 116, 101, 88];
+export const RISE_PERIODS = [588, 511, 441, 381, 329, 284, 246, 214, 186, 162, 141, 123];
 export const RISE_UNITS = 100000; // integer sub-row units, so there is no float drift
 export const RAISE_STEP = Math.ceil(RISE_UNITS / 6); // manual raise: one press lifts one full row in 6 ticks
-export const TOP_GRACE_TICKS = 120; // time to recover once the stack touches the top
+export const TOP_GRACE_TICKS = 180; // time to recover once the stack touches the top
 
 // Attacks. Points from one combo/chain are added up, then shaped into ONE garbage block.
 export const GARBAGE_MAX_W = 8;
@@ -61,7 +61,7 @@ export const PUSH_DELAY_TICKS = 45; // warning time
 export const PUSH_ROW_TICKS = 9;
 
 // A short stack refills fast, so nobody can empty the board and coast.
-export const LOW_ROWS = 6; // refill whenever the stack is shorter than this
+export const LOW_ROWS = 4; // refill whenever the stack is shorter than this
 export const LOW_ROW_TICKS = 40;
 
 // What Adventure perks can change, on one board. These are the plain rules; see src/shared/perks.js.

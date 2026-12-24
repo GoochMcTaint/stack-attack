@@ -19,7 +19,7 @@ export const ITEMS = [
   { id: 'roboteye', slot: 'eyewear', name: 'Robot eye', unlock: { type: 'chain', n: 4 } },
   { id: 'evileyes', slot: 'eyewear', name: 'Evil eyes', unlock: { type: 'beat', rival: 'mossgrin', level: 'medium' } },
   { id: 'redcap', slot: 'hats', name: 'Red cap', unlock: { type: 'beat', times: 5 } },
-  { id: 'tophat', slot: 'hats', name: 'Top hat', unlock: { type: 'score', n: 25000 } },
+  { id: 'tophat', slot: 'hats', name: 'Top hat', unlock: { type: 'score', n: 15000 } },
   { id: 'santahat', slot: 'hats', name: 'Santa hat', unlock: { type: 'story', hero: 'boomer' } },
   { id: 'knighthelm', slot: 'hats', name: 'Knight helmet', unlock: { type: 'story', flawless: true } },
   { id: 'robothelm', slot: 'hats', name: 'Robot helmet', unlock: { type: 'story', level: 'hard' } },
@@ -28,7 +28,7 @@ export const ITEMS = [
   { id: 'tuxedo', slot: 'clothes', name: 'Tuxedo', unlock: { type: 'beat', rival: 'jinx', level: 'hard' } },
   { id: 'robotsuit', slot: 'clothes', name: 'Robot costume', unlock: { type: 'story', heroes: 3 } },
   { id: 'bowtie', slot: 'accessories', name: 'Bow tie', unlock: { type: 'streak', n: 3 } },
-  { id: 'scarf', slot: 'accessories', name: 'Scarf', unlock: { type: 'fast', seconds: 120 } },
+  { id: 'scarf', slot: 'accessories', name: 'Scarf', unlock: { type: 'fast', seconds: 60 } },
   { id: 'backpack', slot: 'accessories', name: 'Backpack', unlock: { type: 'powers', n: 25 } },
   { id: 'cape', slot: 'accessories', name: 'Cape', unlock: { type: 'comeback' } },
 ];
