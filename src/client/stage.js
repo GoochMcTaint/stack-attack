@@ -1,10 +1,11 @@
-// The big scenes: the title with its whole cast, the winner's podium, and the pieces battles are dressed with.
+// The big scenes: the title, the winner's podium, and the pieces battles are dressed with.
 // Everything is drawn on one coarse pixel grid and then enlarged, so all of it shares the same chunky pixels.
 import { paintPath } from './backdrop.js';
 import { walker, sprite } from './characters.js';
-import { PALETTE } from './blocks.js';
-import { PLAYABLE, BOSS, who } from '../shared/roster.js';
+import { PALETTE, Sprites } from './blocks.js';
+import { BOSS, who } from '../shared/roster.js';
 import { letterTile } from './title.js';
+import { HEAD, SIZE } from './pixels.js';
 
 const INK = '#1e1728', TAU = Math.PI * 2, GRID = 267; // GRID: art pixels from top to bottom
 const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (p) => 1 - (1 - clamp(p)) ** 3;
@@ -22,16 +23,45 @@ export function tint(img, color) {
 }
 // A character on their feet at x, y. z: size of an art pixel. lean, hop: how they move. breath: 1 when the upper body
 // sinks by a pixel. Whole pixels only: scaling by a percent or two drops rows, which ripple through the picture. flash: 0 to 1, white.
-export function actor(g, id, x, y, { mood = 'normal', wear = [], step = 0, lean = 0, hop = 0, breath = 0, flash = 0, flip = false, z = 1, dim = 0, snap = (n) => Math.round(n) } = {}) {
+export function actor(g, id, x, y, { mood = 'normal', wear = [], step = 0, lean = 0, hop = 0, breath = 0, flash = 0, flip = false, z = 1, dim = 0, rim = null, snap = (n) => Math.round(n) } = {}) {
   const img = walker(id, step, mood, wear);
-  g.fillStyle = '#00000048'; g.fillRect(snap(x - 13 * z), snap(y - z), 26 * z, 3 * z); g.fillRect(snap(x - 10 * z), snap(y - 2 * z), 20 * z, 5 * z);
+  if (!rim) g.fillStyle = '#00000048', g.fillRect(snap(x - 13 * z), snap(y - z), 26 * z, 3 * z), g.fillRect(snap(x - 10 * z), snap(y - 2 * z), 20 * z, 5 * z);
   g.save(); g.imageSmoothingEnabled = false; g.translate(snap(x), snap(y - hop * z + z)); if (flip) g.scale(-1, 1); g.transform(1, 0, -lean, 1, 0, 0); g.scale(z, z);
   const h = img.height, waist = h - 13, body = (pic) => { if (!breath) return g.drawImage(pic, -20, -h); g.drawImage(pic, 0, waist + 1, pic.width, 12, -20, -12, pic.width, 12); g.drawImage(pic, 0, 0, pic.width, waist, -20, 1 - h, pic.width, waist); };
-  body(img);
+  body(rim ? tint(img, rim) : img); // rim: only the outline, in this color, to stand behind the real one
   for (const [a, c] of [[flash, '#ffffff'], [dim, '#120c1e']]) if (a) { g.globalAlpha = a; body(tint(img, c)); }
   g.restore();
 }
 const idle = (t, k, calm) => (calm ? {} : { breath: Math.sin(t * 2.6 + k) > 0.2 ? 1 : 0, mood: (t + k * 1.3) % 3.4 < 0.13 ? 'blink' : 'normal' });
+
+// Mossgrin's eyes, in his own art pixels, under row 12.
+const EYES = [];
+{ const g = sprite(BOSS.id, 'normal').getContext('2d'), { data } = g.getImageData(0, HEAD, SIZE, SIZE), hit = (x, y) => { const i = (y * SIZE + x) * 4; return data[i] > 180 && data[i + 1] > 140 && data[i + 2] < 120; };
+  for (const half of [0, 1]) { const xs = [], ys = []; for (let y = 0; y < SIZE; y++) for (let x = half * SIZE / 2; x < (half + 1) * SIZE / 2; x++) if (hit(x, y)) { xs.push(x); ys.push(y); } if (xs.length) { const x = Math.min(...xs), y = Math.min(...ys); EYES.push([x, y, Math.max(...xs) - x + 1, Math.max(...ys) - y + 1]); } } }
+
+// The still part of the title. a, b: its size in art pixels. cx, top: where Mossgrin's head goes. me: where your character stands.
+function dusk(a, b, cx, top, idol, me) {
+  const [c, g] = make(a, b), BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], px = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const mix = (list, p, x, y) => list[Math.max(0, Math.min(list.length - 1, Math.floor(p * (list.length - 1) + (BAYER[y % 4 * 4 + x % 4] + 0.5) / 16)))];
+  const SKY = ['#1a1238', '#2a1a52', '#462468', '#702d74', '#a63a6c', '#d9535a', '#f47f4a', '#ffb258'], sea = b * 0.8, sy = top + 54;
+  for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) { const d = Math.hypot(x - cx, (y - sy) * 1.15), warm = Math.max(0, 1 - d / 250) * 0.5; px(x, y, 1, 1, d < 80 ? (d < 74 ? '#ffe9a0' : '#ffd276') : mix(SKY, Math.min(1, y / sea * 0.72 + warm), x, y)); }
+  for (const [x, y, w] of [[cx - 210, top + 62, 96], [cx - 190, top + 67, 120], [cx + 84, top + 34, 90], [cx + 60, top + 39, 130], [cx - 140, top + 100, 60], [cx - 170, top + 104, 74], [a * 0.36, 16, 70], [a * 0.33, 20, 110]]) { px(x, y, w, 3, '#8d3570'); px(x + 5, y - 2, w * 0.55 | 0, 2, '#b84a6e'); px(x + 8, y + 3, w * 0.7 | 0, 1, '#6a2a6c'); }
+  // Trees as rows of round crowns, each row nearer and darker, with the light catching their tops.
+  const trees = (base, tall, seed, fill, lit) => { for (let x = 0; x < a; x++) { let h = 0; for (let n = Math.floor(x / 17) - 2; n < x / 17 + 2; n++) { const r = 12 + rnd(n + seed) * 13, m = n * 17 + rnd(n + seed + 40) * 9, q = r * r - (x - m) ** 2; if (q > 0) h = Math.max(h, Math.sqrt(q) * 0.8 + rnd(n + seed + 9) * tall); } const y = Math.round(base - h); px(x, y, 1, b - y, fill); px(x, y, 1, 2, lit); } };
+  const palm = (x, y, h, s, fill) => { for (let n = 0; n < h; n++) px(x + Math.sin(n / h * 1.6) * s * 5, y - n, n > h - 6 ? 2 : 3, 1, fill); const X = x + Math.sin(1.6) * s * 5, Y = y - h; for (const [q, d] of [[-1, 0.2], [1, 0.2], [-1, 0.9], [1, 0.9], [-1, -0.5], [1, -0.5]]) for (let n = 0; n < 19; n++) { const yy = Y + d * n * 0.5 + n * n * 0.034; px(X + q * n, yy, 2, 2, fill); if (n > 2 && n % 2) px(X + q * n, yy + 2, 1, 4 - n / 6, fill); } };
+  trees(b - 74, 10, 3, '#8a3468', '#d65a62');
+  for (const [dx, dy, f] of [[-2, -2, '#ffd98a'], [2, -2, '#ffd98a'], [0, -3, '#fff0b8'], [0, 0, null]]) g.drawImage(f ? tint(idol, f) : idol, 0, HEAD, SIZE, SIZE, cx - 60 + dx, top + dy, 120, 120); // the sun outlines him
+  g.globalAlpha = 0.66; g.drawImage(tint(idol, '#3a1b52'), 0, HEAD, SIZE, SIZE, cx - 60, top, 120, 120); g.globalAlpha = 1;
+  trees(b - 58, 14, 21, '#4a2058', '#8a3468'); palm(a - 14, b - 50, 52, -1, '#2c1444'); palm(Math.round(a * 0.38), b - 50, 58, -1, '#2c1444');
+  trees(b - 40, 8, 57, '#2c1444', '#54245e');
+  // The ledge at the front, and the tiles your character stands on.
+  px(0, b - 28, a, 28, '#150b28'); for (let x = 0; x < a; x += 3) px(x, b - 30 - rnd(x) * 3, 3, 5, '#150b28'); for (let x = 0; x < a; x += 9) px(x + rnd(x + 2) * 5, b - 27, 5, 1, '#54245e');
+  const tiles = new Sprites(16); for (let n = 0; n < 4; n++) g.drawImage(tiles.block([3, 0, 2, 1][n]), me - 64 + n * 32, b - 48, 32, 32);
+  // A dark side for the menu, easing off to the right.
+  for (let x = 0; x < 200; x += 4) { g.globalAlpha = 0.78 * (1 - x / 200) ** 1.3; px(x, 0, 4, b, '#120a22'); }
+  g.globalAlpha = 1;
+  return c;
+}
 
 export class Stage {
   constructor(view) { this.view = view; this.homes = new Map(); this.started = 0; this.letters = null; }
@@ -49,30 +79,33 @@ export class Stage {
   show(P) { const { g, dpr } = this.view; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; const z = Math.round(P * dpr); g.drawImage(this.low, 0, 0, this.low.width * z, this.low.height * z); g.imageSmoothingEnabled = true; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
   shade(amount) { const { g, W, H } = this.view, q = g.createRadialGradient(W / 2, H * 0.45, H * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.68); q.addColorStop(0, '#0c061800'); q.addColorStop(1, `rgba(12,6,24,${amount})`); g.fillStyle = q; g.fillRect(0, 0, W, H); }
 
-  title(hero, wear, boss) {
-    const v = this.view, { W, H, g, calm } = v, k = this.grid(), { P, a, b, l } = k, t = calm ? 9 : (performance.now() - this.started) / 1000, right = a - 427, low = b - GRID;
-    this.home(l, 'pip', k);
-    const by = Math.round(38 + low + (calm ? 0 : Math.sin(t * 0.7) * 2)), idol = sprite(BOSS.id, 'normal'); // Mossgrin looms behind everyone
-    l.drawImage(idol, 0, 12, 40, 40, 236 + right, by, 184, 184); l.globalAlpha = 0.62; l.drawImage(tint(idol, '#0e3a40'), 0, 12, 40, 40, 236 + right, by, 184, 184); l.globalAlpha = 1;
-    l.fillStyle = '#1b5a4a'; for (let x = 226 + right; x < a; x += 3) { const h = Math.round(14 + Math.sin(x * 0.21) * 5 + Math.sin(x * 0.07) * 6); l.fillRect(x, 205 + low - h, 3, h + 6); }
-    for (let n = 0; n < 6; n++) { const x = 60 + n * a / 7; l.globalAlpha = 0.07; l.fillStyle = '#ffe9a8'; for (let y = 0; y < b; y += 3) l.fillRect(Math.round(x - y * 0.42), y, Math.round(16 + y * 0.07), 3); } l.globalAlpha = 1;
-    const cast = PLAYABLE.map((c) => c.id).filter((id) => id !== hero), row = [...cast.slice(0, 4), ...cast.slice(4, 7), hero];
-    row.forEach((id, n) => {
-      const behind = n < 4, x = right + (behind ? 222 + n * 50 : 200 + (n - 4) * 54), y = low + (behind ? 212 : 236), beat = (t + n * 0.37) % 5.2, on = calm ? 1 : clamp((t - 0.35 - n * 0.08) * 2.4), jump = !calm && beat < 0.4 ? Math.sin(beat / 0.4 * Math.PI) * 9 : 0, look = idle(t, n, calm);
-      if (on) actor(l, id, x + (1 - ease(on)) * 240, y, { ...look, hop: jump, mood: jump ? 'happy' : look.mood, flip: true, step: on < 1 ? 1 + Math.floor(t * 9) % 4 : 0, dim: behind ? 0.22 : 0, wear: id === hero ? wear : [] });
-    });
-    if (!calm) for (let n = 0; n < 7; n++) { const p = (t * 0.07 + rnd(n)) % 1, x = Math.round(rnd(n + 5) * a * 1.15 - p * 120 + Math.sin(p * 18 + n) * 12), y = Math.round(p * (b + 24) - 12); l.fillStyle = n % 2 ? '#8fd04a' : '#5da33a'; l.fillRect(x, y, 4, 2); l.fillRect(x + 1, y - 1, 2, 4); }
-    const wide = Math.min(a, 190 + 150), slope = 54; l.fillStyle = '#0e081a'; l.globalAlpha = 0.42; for (let y = 0; y < b; y += 2) l.fillRect(0, y, Math.round(187 - slope * y / b), 2); l.globalAlpha = 1;
-    this.logo(l, 20, 15, t, 1); this.show(P); this.shade(0.55);
+  // The title: dusk over the jungle. Mossgrin rises behind the trees with the sun at his back, and your character waits
+  // on a pile of tiles in front. Everything has a clear place of its own; only the eyes, leaves and characters move.
+  title(hero, wear) {
+    const v = this.view, { calm } = v, k = this.grid(), { P, a, b, l } = k, t = calm ? 9 : (performance.now() - this.started) / 1000, low = b - GRID, key = 'dusk';
+    const cx = a - 88, me = Math.round(a * 0.545), idol = sprite(BOSS.id, 'normal'), top = 70 + Math.round(low / 2);
+    if (!this.homes.has(key)) this.homes.set(key, dusk(a, b, cx, top, idol, me));
+    l.drawImage(this.homes.get(key), 0, 0);
+    const glow = calm ? 0.8 : 0.62 + 0.38 * Math.sin(t * 1.6); // his eyes smolder
+    for (const [x, y, w, h] of EYES) { const X = cx - 60 + x * 3, Y = top + y * 3; l.globalAlpha = 0.28 * glow; l.fillStyle = '#ff7a2a'; l.fillRect(X - 5, Y - 3, w * 3 + 10, h * 3 + 6); l.globalAlpha = 0.6 + 0.4 * glow; l.fillStyle = '#ffd23d'; l.fillRect(X, Y, w * 3, h * 3); l.fillStyle = '#fff6c8'; l.fillRect(X + Math.round(w * 1.5) - 3, Y + 1, 6, h * 3 - 2); }
+    l.globalAlpha = 1;
+    // Your character, twice the size of anyone else on screen, lit from behind.
+    const foot = b - 47, on = calm ? 1 : clamp((t - 0.3) * 2.2), look = idle(t, 0, calm), up = Math.round((1 - spring(on)) * 150), beat = t % 6.5, hop = !calm && t > 2 && beat < 0.42 ? Math.sin(beat / 0.42 * Math.PI) * 2 : 0;
+    if (on) {
+      const at = { ...look, hop, mood: hop ? 'happy' : look.mood, z: 2, wear };
+      actor(l, hero, me + 2, foot - up, { ...at, rim: '#ffb04a' }); actor(l, hero, me, foot - up, at);
+    }
+    if (!calm) for (let n = 0; n < 7; n++) { const p = (t * 0.05 + rnd(n)) % 1, x = Math.round(rnd(n + 5) * a * 1.15 - p * 120 + Math.sin(p * 18 + n) * 12), y = Math.round(p * (b + 24) - 12); l.fillStyle = n % 2 ? '#ff9a4a' : '#c2406a'; l.fillRect(x, y, 4, 2); l.fillRect(x + 1, y - 1, 2, 4); }
+    this.logo(l, 14, 14, t, 2); this.show(P);
   }
   // Letters drop in one by one, then a glint runs across them now and then.
   logo(l, x, y, t, z) {
     this.letters ||= ['STACK', 'ATTACK'].map((w, r) => [...w].map((ch, n) => letterTile(ch, PALETTE[[0, 2, 3, 1, 0, 2, 1, 3, 2, 0, 1][n + r * 5]])));
     let n = 0; const calm = this.view.calm;
     this.letters.forEach((row, r) => row.forEach((c, i) => {
-      const f = calm ? 1 : spring((t - 0.05 * n) / 0.45), hop = !calm && Math.sin(t * 2 - n * 0.5) > 0.93 ? -1 : 0, X = x + (i * 21 + (r ? 0 : 6)) * z, Y = Math.round(y + r * 23 * z - (1 - f) * 90 + hop); n++;
+      const f = calm ? 1 : spring((t - 0.05 * n) / 0.45), hop = !calm && Math.sin(t * 2 - n * 0.5) > 0.93 ? -z : 0, X = x + (i * 21 + (r ? 0 : 6)) * z, Y = Math.round(y + r * 23 * z - (1 - f) * 90 * z + hop); n++;
       if (f <= 0 && t < 0.05 * n) return;
-      l.drawImage(c, X, Y, 20 * z, 21 * z); const shine = (t * 70) % 520 - i * 21 - r * 12; if (!calm && shine > 0 && shine < 16) { l.globalAlpha = 0.6; l.fillStyle = '#ffffff'; l.fillRect(Math.round(X + shine), Y + 1, 3, 18); l.globalAlpha = 1; }
+      l.drawImage(c, X, Y, 20 * z, 21 * z); const shine = (t * 70 * z) % (520 * z) - (i * 21 + r * 12) * z; if (!calm && shine > 0 && shine < 16 * z) { l.globalAlpha = 0.6; l.fillStyle = '#ffffff'; l.fillRect(Math.round(X + shine), Y + z, 3 * z, 18 * z); l.globalAlpha = 1; }
     }));
   }
 

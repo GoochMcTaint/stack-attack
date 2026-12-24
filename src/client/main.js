@@ -14,7 +14,7 @@ import { starGoals, starsFor } from '../shared/stars.js';
 import { rankOf, rankHint } from '../shared/rank.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
 import { Audio, soundEvents, BATTLE_SONGS } from './audio.js';
-import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
+import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys, upgradePad } from './input.js';
 import { Renderer, ENDING, FONT, uiScale } from './render.js';
 import { MenuArt } from './title.js';
 import { Picker } from './pick.js';
@@ -46,7 +46,7 @@ let keeping = 0;
 const keep = () => { if (globalThis.desktop?.saved) { clearTimeout(keeping); keeping = setTimeout(globalThis.desktop.saved, 150); } }; // the desktop app writes to disk, once for several saves in a row
 
 export function createApp() {
-  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), audio = new Audio(), stage = new Stage(view), curtain = new Curtain($('curtain'), audio, view.calm);
+  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), intro = new Picker(view, art), audio = new Audio(), stage = new Stage(view), curtain = new Curtain($('curtain'), audio, view.calm);
   // mode: menu, splash, play, pause, online, over
   const app = {
     input, view, audio, mode: 'menu', screen: 'title', match: null, bots: [null, null], side: 0, names: ['', ''],
@@ -68,11 +68,11 @@ export function createApp() {
   let campaign = null, current = null; // current: { rival, skill, level, boost, boss }
   let journey = null, walkedTo = ''; // the walk to the next rival, and the last one finished
   let shownAt = 0, device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // device: what the player last used
-  let overAt = 0, splash = null, online = null, serverResult = null, optionsFrom = 'title', tune = null;
+  let overAt = 0, splash = null, online = null, serverResult = null, optionsFrom = 'title', profileFrom = 'title', tune = null;
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), pick: () => { if (!picker.locked) choosing.back(); }, levelMenu: () => show(setup === 'blitz' ? 'blitzMenu' : savedGame() ? 'saveMenu' : 'modes'), blitzMenu: () => show('modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
+    modes: () => toTitle(), powers: () => show(powersFrom), pick: () => { if (!picker.locked) choosing.back(); }, levelMenu: () => show(setup === 'blitz' ? 'blitzMenu' : savedGame() ? 'saveMenu' : 'modes'), blitzMenu: () => show('modes'), profile: () => show(profileFrom), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
     result: () => ($('backMenu').hidden ? $('toMenu') : $('backMenu')).click(),
     options: () => show(optionsFrom), wiping: () => show('options'), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
@@ -83,7 +83,7 @@ export function createApp() {
     for (const s of $('panel').children) s.hidden = s.id !== id;
     if (!id) { prompts(); document.activeElement?.blur(); return; }
     prompts(); $('panel').scrollTop = 0; fit(); // the bar takes some of the height
-    if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
+    if (id === 'title' || id === 'modes') { $(id).append($('toProfile')); const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
     if (id === 'levelMenu') for (const b of all('[data-start]')) { const s = bestFor(b.dataset.start); b.dataset.tip = s ? `Your best: ${points(s)}` : 'No score yet.'; }
     $('panel').querySelectorAll('.menu').forEach((s) => { if (!s.hidden) document.documentElement.style.setProperty('--head', `url(${headOf(hero)})`); }); prompts();
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
@@ -114,14 +114,14 @@ export function createApp() {
     for (const b of $('panel').querySelectorAll('[data-key]')) if (b !== back) delete b.dataset.key;
     if (back) back.dataset.key = 'back';
     const item = (art, text) => { const s = document.createElement('span'); s.append(...art, text); return s; }, cap = (text) => Object.assign(document.createElement('kbd'), { textContent: text }), key = (n) => [device === 'pad' ? pixelButton(padName(n, input.family)) : cap(KEYS[n])], sides = [cap('◀'), cap('▶')], out = [];
-    const typing = near?.tagName === 'INPUT' && near.type !== 'range', does = app.screen === 'pick' ? (near?.dataset.level ? null : choosing.foe ? 'Fight' : 'Choose') : app.screen === 'perkPick' ? 'Take it' : near?.closest('#keys') ? 'Change this control' : near?.type === 'range' || typing || app.screen === 'powers' ? null : 'Select';
+    const typing = isText(near), does = app.screen === 'pick' ? (near?.dataset.level ? null : choosing.foe ? 'Fight' : 'Choose') : app.screen === 'perkPick' ? 'Take it' : near?.closest('#keys') ? 'Change this control' : typing ? (near.readOnly ? 'Type' : near.form ? null : 'Done') : near?.type === 'range' || app.screen === 'powers' ? null : 'Select';
     if (listening) out.push(item([], tab === 'pad' ? 'Press a button on the controller' : 'Press a key'));
     else {
       if (app.screen === 'pick') { out.push(item(sides, near?.dataset.level ? 'Difficulty' : choosing.foe ? 'Rival' : 'Character')); if (choosing.foe) out.push(item([pixelCross()], near?.dataset.level ? 'Down for rivals' : 'Up for difficulty')); }
       else { out.push(item([pixelCross()], 'Move')); if (near?.type === 'range') out.push(item(sides, 'Adjust')); if (near?.id === 'thisItem') out.push(item(sides, 'Browse')); }
       if (does && near) out.push(item(key(0), does));
       if (BACK[app.screen]) out.push(item(key(1), back?.textContent.trim() || (app.screen === 'perkPick' && $('perkCards').className !== 'colors' ? 'Save and quit' : 'Back')));
-      if (app.screen === 'title') out.push(item(key(3), 'Profile'));
+      if (app.screen === 'title') out.push(item(key(3), 'Profile')); // on the next page the button itself says so: the hints need the room
     }
     const tip = document.createElement('em'); tip.textContent = near?.dataset.tip || ''; $('prompts').replaceChildren(...out, tip);
   }
@@ -158,6 +158,20 @@ export function createApp() {
     }
   }
   addEventListener('resize', fit);
+  // Text boxes are only looked at until they are pressed: a Steam Deck brings up its keyboard for any box that can be typed in
+  // as soon as it is highlighted. Clicking, the select button, Enter or simply typing opens one; leaving it closes it.
+  const isText = (el) => el?.tagName === 'INPUT' && el.type !== 'range', editing = () => isText(document.activeElement) && !document.activeElement.readOnly;
+  function edit(el) { el.blur(); el.readOnly = false; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); prompts(); }
+  function doneEditing() { const el = document.activeElement; el.blur(); el.focus({ preventScroll: true }); prompts(); }
+  for (const el of $('panel').querySelectorAll('input')) if (isText(el)) {
+    el.readOnly = true;
+    el.addEventListener('click', () => { if (el.readOnly) edit(el); });
+    el.addEventListener('blur', () => { el.readOnly = true; });
+    el.addEventListener('keydown', (e) => {
+      if (el.readOnly) { if (e.key === 'Enter') { e.preventDefault(); edit(el); } else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) edit(el); }
+      else if (e.key === 'Escape' || (e.key === 'Enter' && !el.form)) { e.preventDefault(); e.stopPropagation(); doneEditing(); }
+    });
+  }
   // On a controller the top face button opens the profile, and the button shows which one that is.
   function topButton() { $('meTop').replaceChildren(...(device === 'pad' ? [pixelButton(padName(3, input.family))] : device === 'keys' ? [Object.assign(document.createElement('kbd'), { textContent: KEYS[3] })] : [])); quitButton(); }
   // In the tutorial, holding the right face button for three seconds quits. The button fills up meanwhile.
@@ -300,7 +314,7 @@ export function createApp() {
     g.clearRect(0, 0, 48, 78); g.fillStyle = c.frame[1]; g.fillRect(4, 72, 40, 6); g.fillStyle = c.frame[0]; g.fillRect(4, 71, 40, 4); g.fillStyle = '#00000030'; g.fillRect(12, 71, 24, 2);
     g.drawImage(walker(animal, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', trying()), 4, 3 - hop - bob);
   }
-  $('toProfile').onclick = () => { page = 'me'; $('myName').value = myName(); fillCast($('myCast'), (id) => { mine = hero = id; save('hero', id); cheer = performance.now(); paintProfile(); }, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paintProfile(); show('profile'); };
+  $('toProfile').onclick = () => { profileFrom = app.screen === 'modes' ? 'modes' : 'title'; page = 'me'; $('myName').value = myName(); fillCast($('myCast'), (id) => { mine = hero = id; save('hero', id); cheer = performance.now(); paintProfile(); }, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paintProfile(); show('profile'); };
   $('myName').onchange = () => { const n = $('myName').value.trim(); save('name', n); $('myName').value = myName(); };
 
   function copy(src, skip = 0) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height - skip; c.getContext('2d').drawImage(src, 0, -skip); return c; } // skip: rows left off the top
@@ -606,7 +620,7 @@ export function createApp() {
   }
   const saved = upgradeKeys(load('keys', null));
   if (saved && Object.keys(DEFAULT_KEYS).every((a) => Array.isArray(saved[a]) && saved[a].length === 2)) input.setKeys(saved);
-  const savedPad = load('pad', null); if (goodPad(savedPad)) input.pad = { ...DEFAULT_PAD, ...savedPad };
+  const savedPad = upgradePad(load('pad', null)); if (goodPad(savedPad)) input.pad = { ...DEFAULT_PAD, ...savedPad };
   let tab = 'keys', listening = null; // { action, slot }: waiting for a new key or button
   function paintKeys(focus) {
     const pad = tab === 'pad', what = listening && ACTIONS.find((a) => a[0] === listening.action)[1].toLowerCase();
@@ -703,14 +717,15 @@ export function createApp() {
 
   // ---- tutorial ----------------------------------------------------------
   let lesson = null, typed = 0, shownStep = -1, nudgeFor = 0, spokeAt = 0, readyAt = 0; // readyAt: when the current line finished, 0 while it is still coming
-  const BUTTON = { SWAP: 'Swap', ROTATE: 'Rotate', RAISE: 'Raise', POWER: 'Power' };
+  const BUTTON = { SWAP: 'Swap', ROTATE: 'Rotate', RAISE: 'Raise', POWER: 'Power', SPECIAL: 'Special' };
   // "press Z" with a keyboard, "tap Swap" on a touch screen, "press A" or "press Cross" on a controller.
   const CLICK = { SWAP: ' or left-click', ROTATE: ' or right-click' };
   function how(action, verb) { if (device === 'pad') return `${verb ? 'press ' : ''}${padName(input.pad[action], input.family)}`; return device === 'touch' ? `${verb ? 'tap ' : ''}${BUTTON[action]}` : `${verb ? 'press ' : ''}${keyName(input.keys[action][0] || input.keys[action][1])}${CLICK[action] || ''}`; }
-  const words = (t) => t && t.replace(/\{(\w+)\}/g, (_, k) => (k === 'coach' ? who(coach).name : k === 'move' ? (device === 'pad' ? 'the D-pad or left stick' : device === 'touch' ? 'the arrow buttons' : ['LEFT', 'RIGHT', 'UP', 'DOWN'].every((a) => input.keys[a][0]?.startsWith('Arrow')) ? (['KeyA', 'KeyD', 'KeyW', 'KeyS'].every((c, i) => input.keys[['LEFT', 'RIGHT', 'UP', 'DOWN'][i]][1] === c) ? 'the arrow keys or WASD' : 'the arrow keys') : ['LEFT', 'RIGHT', 'UP', 'DOWN'].map((a) => keyName(input.keys[a][0] || input.keys[a][1])).join(', ')) : how(k.toUpperCase()))).replace(/\bPress (Swap|Rotate|Raise|Power)\b/g, 'Tap $1').replace(/then press (Swap|Rotate)/g, 'then tap $1');
+  const trick = () => abilityOf(hero) || abilityOf('jinx'); // Mossgrin has no special of his own to show
+  const words = (t) => t && t.replace(/\{(\w+)\}/g, (_, k) => (k === 'coach' ? who(coach).name : k === 'ability' ? trick().name : k === 'about' ? trick().about : k === 'move' ? (device === 'pad' ? 'the D-pad or left stick' : device === 'touch' ? 'the arrow buttons' : ['LEFT', 'RIGHT', 'UP', 'DOWN'].every((a) => input.keys[a][0]?.startsWith('Arrow')) ? (['KeyA', 'KeyD', 'KeyW', 'KeyS'].every((c, i) => input.keys[['LEFT', 'RIGHT', 'UP', 'DOWN'][i]][1] === c) ? 'the arrow keys or WASD' : 'the arrow keys') : ['LEFT', 'RIGHT', 'UP', 'DOWN'].map((a) => keyName(input.keys[a][0] || input.keys[a][1])).join(', ')) : how(k.toUpperCase()))).replace(/\bPress (Swap|Rotate|Raise|Power)\b/g, 'Tap $1').replace(/then press (Swap|Rotate)/g, 'then tap $1');
   let coach = 'dozer', family = 'xbox';
   // The button that uses a power-up, shown on the slot while one is held.
-  function powerKey() { view.powerKey = device === 'touch' ? null : device === 'pad' ? padName(input.pad.POWER, input.family) : keyName(input.keys.POWER.find(Boolean)); }
+  function powerKey() { const name = (a) => (device === 'touch' ? null : device === 'pad' ? padName(input.pad[a], input.family) : keyName(input.keys[a].find(Boolean))); view.powerKey = name('POWER'); view.specialKey = name('SPECIAL'); }
   // Instructions follow whatever the player is holding, even if they switch halfway through.
   function using(d) {
     if (d === device && (d !== 'pad' || family === input.family)) return;
@@ -721,7 +736,7 @@ export function createApp() {
   addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true);
   addEventListener('keydown', () => using('keys'), true);
   function startTutorial() {
-    coach = hero === 'dozer' ? 'pip' : 'dozer'; kind = 'tutorial'; lesson = new Lesson(); shownStep = -1;
+    coach = hero === 'dozer' ? 'pip' : 'dozer'; kind = 'tutorial'; lesson = new Lesson((who(hero).ability || who('jinx').ability)); shownStep = -1;
     view.setStage([hero, coach], coach, [wear, []]);
     begin('tutorial', lesson.match, [null, null], ['You', who(coach).name], 0);
     audio.setSong('menu', 0); show(null); $('coach').hidden = false; paintLesson();
@@ -786,11 +801,10 @@ export function createApp() {
   // The very first time, ask who is playing. Name and character go to the profile, where they can be changed.
   $('start').onclick = () => (load('hero', null) && load('name', '') ? show('modes') : welcome());
   function welcome() {
-    const pick = (id) => { mine = hero = id; cheer = performance.now(); paint(); }, paint = () => { $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; tellAbility($('newAbility'), mine); for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
-    fillCast($('newCast'), pick, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
+    const cast = bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE, ids = cast.map((c) => c.id), pick = (id) => { mine = hero = id; cheer = performance.now(); intro.to(ids.indexOf(id)); paint(); }, paint = () => { $('newDemo').hidden = !abilityOf(mine); $('newDemo').style.setProperty('--e', who(mine).theme.frame[1]); $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; tellAbility($('newAbility'), mine); for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
+    intro.open(ids, mine, []); fillCast($('newCast'), pick, cast); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
   }
   $('ready').onclick = () => { save('hero', mine); save('name', $('newName').value.trim() || myName()); show('modes'); };
-  $('newName').onkeydown = (e) => { if (e.key === 'Enter') $('ready').click(); };
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
   for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: versusCpu, player: () => chooseHero(() => show('quickMenu'), () => { kind = 'player'; lobby(); }) })[b.dataset.mode]();
@@ -850,11 +864,11 @@ export function createApp() {
       if (!e.repeat && lesson.paused && (e.code === 'Enter' || ['SWAP', 'POWER', 'ROTATE'].some((a) => input.is(a, e.code)))) { e.preventDefault(); nextLesson(); }
       return;
     }
-    const typing = e.target.tagName === 'INPUT' && e.target.type !== 'range';
+    const typing = isText(e.target) && !e.target.readOnly;
     if (!typing && !e.repeat && input.is('PAUSE', e.code) && (app.mode === 'play' || (app.mode === 'pause' && app.screen === 'pause'))) { e.preventDefault(); return togglePause(); }
     if ($('panel').hidden) return;
     if (e.code === 'Escape') return back();
-    if (e.code === 'KeyP' && app.screen === 'title' && !e.repeat) return $('toProfile').click();
+    if (e.code === 'KeyP' && (app.screen === 'title' || app.screen === 'modes') && !e.repeat) return $('toProfile').click();
     const d = { ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowUp: [0, -1], KeyD: [1, 0], KeyS: [0, 1], KeyA: [-1, 0], KeyW: [0, -1] }[e.code];
     if (!d || (typing && (d[0] || e.code.startsWith('Key'))) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); go(...d);
@@ -887,8 +901,8 @@ export function createApp() {
     if ($('panel').hidden) return;
     if ((app.screen === 'result' || app.screen === 'perkPick') && performance.now() - shownAt < 600) return; // still mashing from the match
     if (move & BTN.LEFT) go(-1, 0); if (move & BTN.RIGHT) go(1, 0); if (move & BTN.UP) go(0, -1); if (move & BTN.DOWN) go(0, 1);
-    if (hit(3) && app.screen === 'title') return $('toProfile').click();
-    if (hit(0)) document.activeElement?.click(); else if (hit(1)) back();
+    if (hit(3) && (app.screen === 'title' || app.screen === 'modes')) return $('toProfile').click();
+    if (editing() && (hit(0) || hit(1))) doneEditing(); else if (hit(0)) document.activeElement?.click(); else if (hit(1)) back();
   }
 
   // ---- the loop ----------------------------------------------------------
@@ -949,7 +963,7 @@ export function createApp() {
     else if (app.screen === 'pick') { const { x, y, width: w, height: h } = $('pickStage').getBoundingClientRect(); picker.draw({ x, y, w, h }); if (!$('pickDemo').hidden) picker.demo($('pickDemo')); }
     else art.home(hero);
     if (app.screen === 'profile') drawModel(now);
-    if (app.screen === 'welcome') drawModel(now, 'newModel');
+    if (app.screen === 'welcome') { drawModel(now, 'newModel'); if (!$('newDemo').hidden) intro.demo($('newDemo')); }
     if (app.screen === 'result' && award) paintAward(now);
     if (app.screen === 'runEnd') { if ($('runHero').dataset.won && now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
     if (app.screen === 'ending') paintEnding($('endArt').getContext('2d'), hero, view.calm ? 0 : (now - shownAt) / 1000, wear);

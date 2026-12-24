@@ -7,13 +7,13 @@ globalThis.addEventListener ??= () => {};
 globalThis.HTMLInputElement ??= class {};
 let pads = [];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
-const { Input, DEFAULT_PAD, padName, padFamily, goodPad } = await import('../src/client/input.js');
+const { upgradeKeys, upgradePad, DEFAULT_KEYS, Input, DEFAULT_PAD, padName, padFamily, goodPad } = await import('../src/client/input.js');
 const pad = (down = [], axes = [0, 0], id = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)') => ({ id, axes, connected: true, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })) });
 
-test('default layout: A swaps, X rotates, B uses the power, right trigger raises', () => {
+test('default layout: A swaps, X rotates, B uses the power, Y the special, right trigger raises', () => {
   const i = new Input();
-  for (const [n, bit] of [[0, BTN.SWAP], [2, BTN.ROTATE], [1, BTN.POWER], [7, BTN.RAISE], [14, BTN.LEFT], [12, BTN.UP]]) { pads = [pad([n])]; assert.equal(i.bits(), bit); }
-  for (const n of [3, 4, 5, 6]) { pads = [pad([n])]; assert.equal(i.bits(), 0); }
+  for (const [n, bit] of [[0, BTN.SWAP], [2, BTN.ROTATE], [1, BTN.POWER], [7, BTN.RAISE], [3, BTN.SPECIAL], [14, BTN.LEFT], [12, BTN.UP]]) { pads = [pad([n])]; assert.equal(i.bits(), bit); }
+  for (const n of [4, 5, 6]) { pads = [pad([n])]; assert.equal(i.bits(), 0); }
   pads = [pad()]; pads[0].buttons[7] = { pressed: true, value: 0.1 }; assert.equal(i.bits(), 0, 'a worn trigger at rest does nothing');
 });
 
@@ -59,4 +59,10 @@ test('a mouse click that Steam sends along with a trigger is ignored, but keyboa
     pads = [pad()]; at(60000); assert.equal(i.fakeMouse(), true, 'still on the controller');
     i.keyAt = 1010; assert.equal(i.fakeMouse(), true, 'a key sent along with the button does not count'); i.keyAt = 50000; assert.equal(i.fakeMouse(), false, 'back on the keyboard');
   } finally { performance.now = real; }
+});
+
+test('controls saved before specials had a button keep working and get a free one', () => {
+  const { SPECIAL: a, ...pad } = DEFAULT_PAD, { SPECIAL: b, ...keys } = structuredClone(DEFAULT_KEYS);
+  assert.equal(upgradePad(pad).SPECIAL, 3); assert.ok(goodPad(upgradePad(pad))); assert.equal(upgradePad({ ...pad, SWAP: 3 }).SPECIAL, 5);
+  assert.deepEqual(upgradeKeys(keys).SPECIAL, b); keys.SWAP = ['KeyQ', 'KeyJ']; assert.deepEqual(upgradeKeys(keys).SPECIAL, ['KeyC', 'KeyF']);
 });

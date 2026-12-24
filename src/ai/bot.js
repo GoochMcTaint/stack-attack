@@ -41,13 +41,16 @@ export class Bot {
     this.plan = null;
     this.tapped = false;
     this.holding = 0; // ticks a power-up has been held
+    this.armed = 0; // ticks its special has been ready
   }
 
   // Returns the buttons held this tick.
   update(board) {
     if (board.frozen || board.nap) return 0;
     this.holding = board.held === null ? 0 : this.holding + 1;
+    this.armed = board.ready ? this.armed + 1 : 0;
     if (this.tapped) { this.tapped = false; return 0; } // release between taps
+    if (this.armed && this.wantsSpecial(board)) { this.tapped = true; return BTN.SPECIAL; }
     if (this.wait > 0) { this.wait--; return 0; }
     if (this.holding && this.wantsPower(board)) { this.tapped = true; this.wait = this.cfg.think; this.holding = 1; return BTN.POWER; }
     if (!this.plan) {
@@ -63,6 +66,9 @@ export class Bot {
     }
     return this.follow(board);
   }
+
+  // Used after a pause that shrinks with skill. Never Forget waits a while for a power-up worth repeating.
+  wantsSpecial(board) { return this.armed > 40 + this.cfg.think * 2 && (board.ability !== 'forget' || board.held !== null || this.armed > 900); }
 
   // Bombs are saved for trouble; the rest are thrown after a pause that shrinks with skill.
   wantsPower(board) {

@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson, STEPS, PARTS } from '../src/shared/lessons.js';
-import { BTN, POWERS } from '../src/core/config.js';
+import { BTN, POWERS, ABILITY_COST } from '../src/core/config.js';
 
 // Does what each step asks, one tap every few ticks, like a careful player.
 function hand(L, t) {
   if (t % 6) return 0;
   const s = L.step, c = L.me.cursor, g = s.target;
   if (s.type !== 'do') return 0;
-  if (!g) return s.allow & (BTN.POWER | BTN.RAISE) ? s.allow & (BTN.POWER | BTN.RAISE) : BTN.LEFT;
+  if (!g) return s.allow & (BTN.POWER | BTN.RAISE | BTN.SPECIAL) ? s.allow & (BTN.POWER | BTN.RAISE | BTN.SPECIAL) : BTN.LEFT;
   if (c.vertical !== !!g.v) return BTN.ROTATE;
   if (c.x !== g.x) return c.x < g.x ? BTN.RIGHT : BTN.LEFT;
   if (c.y !== g.y) return c.y < g.y ? BTN.UP : BTN.DOWN;
@@ -64,4 +64,18 @@ test('tutorial: holding raise brings up three rows and no more, and the coach at
   const L = new Lesson(), hits = new Set(); let t = 0, up = 0;
   while (!L.over) { if (L.paused) { L.next(); continue; } L.tick(L.step.rows ? BTN.RAISE : hand(L, t++)); for (const e of L.me.events) { if (e.type === 'raise') up++; if (e.type === 'hit') hits.add(POWERS[e.kind]); } }
   assert.equal(up, 3); assert.deepEqual([...hits], ['colorblind']);
+});
+
+test('tutorial: every character learns to use their own special', () => {
+  for (const name of Object.keys(ABILITY_COST)) {
+    const L = new Lesson(name); let t = 0, used = null;
+    while (!L.over) { if (L.paused) { L.next(); continue; } L.tick(hand(L, t++)); assert.ok(t < 20000, name); const e = L.me.events.find((k) => k.type === 'ability'); if (e) { used = e.name; assert.ok(L.step.allow & BTN.SPECIAL); } }
+    assert.equal(used, name);
+  }
+});
+
+test('tutorial: holding swap in the wrong place is refused once, not on every tick', () => {
+  const L = new Lesson(); while (L.step.part !== 'Swapping') { if (L.paused) L.next(); else L.tick(hand(L, L.match.tick)); }
+  L.tick(0); L.tick(BTN.LEFT); L.tick(0); let n = 0; for (let i = 0; i < 120; i++) { L.tick(BTN.SWAP); n += L.nudge; } assert.equal(n, 1);
+  L.tick(0); L.tick(BTN.SWAP); assert.ok(L.nudge);
 });

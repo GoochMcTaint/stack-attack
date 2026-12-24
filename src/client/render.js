@@ -38,6 +38,7 @@ export class Renderer {
     this.g = canvas.getContext('2d');
     this.insets = { left: 0, right: 0, top: 0, bottom: 0 }; // screen edges to keep clear
     this.stage = { chars: ['pip', 'jinx'], home: 'pip', wear: [[], []] }; // by slot: left board, right board
+    this.powerKey = this.specialKey = null; // names of the buttons to show, for whatever the player is holding
     this.hint = null; // tutorial: { x, y, v } tiles to light up on the player's board
     this.guide = null; // tutorial: { mine, rival } whose selector shows, { you } tag on yours, { from } when it was thrown
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,7 +52,7 @@ export class Renderer {
   get tally() { return this.score.tally; } // points that landed since last asked, for sound
   setInsets(i) { Object.assign(this.insets, i); this.layout(); }
   setStage(chars, home, wear = [[], []]) { this.stage = { chars, home, wear }; this.layout(); }
-  reset() { this.guide = null; this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; this.pose = [0, 1].map(() => ({ hit: 0, toss: 0 })); this.ended = 0; }
+  reset() { this.guide = null; this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.lit = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; this.pose = [0, 1].map(() => ({ hit: 0, toss: 0 })); this.ended = 0; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
@@ -141,6 +142,7 @@ export class Renderer {
         if (e.type === 'launch' || e.type === 'bomb' || e.type === 'ball' || e.type === 'tricked') this.flights = this.flights.filter((q) => q.board !== i || !q.kept); // used before it even reached the slot
         if (e.type === 'launch') { this.flights.push({ board: i, kind: e.kind, attack: true, t: 0, life: C.POWER_FLIGHT_TICKS }); this.shout[i] = 40; }
         if (e.type === 'hit') { this.banner[i] = { kind: e.kind, t: 0, life: 62 }; this.shake[i] = this.calm ? 0 : 16; }
+        if (e.type === 'ready') { this.jolt[i] = 14; this.lit[i] = 50; if (i === this.side) this.banner[i] = { ability: e.name, text: 'Special ready!', good: true, t: 0, life: 64 }; }
         if (e.type === 'ability') {
           const self = e.name === 'forget', other = 1 - i; this.fired[i] = 60; this.shout[i] = 70;
           if (self) { this.banner[i] = { ability: 'forget', t: 0, life: 80 }; this.banner[other] = { ability: 'forget', text: `Next power-up x${C.FORGET_USES}!`, t: 0, life: 90 }; if (!this.calm) this.shake = [20, 26]; }
@@ -184,7 +186,7 @@ export class Renderer {
       if (this.slotPop[i] > 0) this.slotPop[i]--;
       if (this.tug[i] > 0) this.tug[i]--;
       if (this.gale[i] > 0) this.gale[i]--;
-      if (this.fired[i] > 0) this.fired[i]--;
+      if (this.fired[i] > 0) this.fired[i]--; if (this.lit[i] > 0) this.lit[i]--;
       if (this.jolt[i] > 0) this.jolt[i]--;
       const pose = this.pose[i]; if (pose.hit > 0) pose.hit--; if (pose.toss > 0) pose.toss--;
       // The meter fills as the sparks reach it, not before.
@@ -259,6 +261,7 @@ export class Renderer {
       qx += q.w * u + 9 * k;
     }
 
+    if (b.ready && match.winner === null) this.primed(b, i, w, bw, bh, i === info.side);
     if (b.held !== null && match.winner === null && info.mode !== 'tutorial') this.armed(b, i, w, bw, bh, i === info.side);
     g.save();
     if (b.surge > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 1.7) * s * 0.07, Math.cos(this.age * 2.3) * s * 0.09); // rumble
@@ -476,6 +479,29 @@ export class Renderer {
     for (let k = 0; k < n; k++) { let d = (k * all / n + run) % all; const [a, c] = d < W ? [d, 0] : (d -= W) < H ? [W, d] : (d -= H) < W ? [W - d, H] : [0, H - (d - W)]; g.fillRect(x + a - z / 2, y + c - z / 2, z, z); }
     g.globalAlpha = 1;
   }
+  // A special that is ready: the whole frame blazes in the character's color, with flames licking up from the top edge.
+  primed(b, i, w, bw, bh, mine) {
+    const g = this.g, [lite] = who(this.stage.chars[i ^ this.side]).theme.frame, k = this.k, F = this.F, beat = this.calm ? 0.7 : 0.5 + 0.5 * Math.sin(this.age * 0.16), u = Math.max(2, Math.round(3 * k)), x = w.x - F, y = w.y - F, W = bw + F * 2, H = bh + F * 2;
+    g.save(); if (!mine) g.globalAlpha = 0.5; const base = g.globalAlpha;
+    for (let n = 3; n >= 1; n--) { g.globalAlpha = base * (0.2 + beat * 0.3) * (4 - n) / 3; g.strokeStyle = lite; g.lineWidth = u * 1.5; const d = n * u * 1.5; g.strokeRect(x - d, y - d, W + d * 2, H + d * 2); }
+    g.globalAlpha = base * (0.55 + beat * 0.45); g.strokeStyle = beat > 0.6 ? '#ffffff' : lite; g.lineWidth = u * 1.4; g.strokeRect(x, y, W, H);
+    if (!this.calm) for (let n = 0; n * u * 2 < W; n++) { const t = Math.max(0, Math.round(2.6 + Math.sin(n * 2.3 + this.age * 0.27) * 1.6 + Math.sin(n * 0.7 - this.age * 0.17) * 1.8)); g.globalAlpha = base; g.fillStyle = lite; g.fillRect(x + n * u * 2, y - t * u, u * 2, t * u); if (t > 2) { g.fillStyle = '#fff6dc'; g.fillRect(x + n * u * 2, y - (t - 2) * u, u * 2, (t - 2) * u); } }
+    const f = this.lit[i] / 50; if (f && !this.calm) { g.globalAlpha = base * f; g.lineWidth = u * 3 * f; const d = (1 - f) * 40 * k; g.strokeStyle = '#ffffff'; g.strokeRect(x - d, y - d, W + d * 2, H + d * 2); g.globalAlpha = base * Math.max(0, f - 0.7) * 2; g.fillStyle = '#ffffff'; g.fillRect(w.x, w.y, bw, bh); }
+    g.restore();
+  }
+  // Beside the board: light streaming out from behind the character, and over their head the button to press.
+  blaze(x, foot, z, id) {
+    const g = this.g, [lite] = who(id).theme.frame, cy = foot - 30 * z;
+    for (let n = 0; n < 12; n++) { const a = n * Math.PI / 6 + (this.calm ? 0 : this.age * 0.012); g.save(); g.translate(x, cy); g.rotate(a); g.globalAlpha = n % 2 ? 0.5 : 0.28; g.fillStyle = n % 2 ? lite : '#fff6dc'; for (let q = 0; q < 6; q++) g.fillRect((13 + q * 4) * z, -(1.5 + q * 0.55) * z, 4 * z + 0.5, (3 + q * 1.1) * z); g.restore(); }
+    g.globalAlpha = 1;
+  }
+  call(b, x, y, wide, id, mine) {
+    const g = this.g, k = this.k, look = ABILITIES[b.ability], [lite] = who(id).theme.frame, on = this.calm || this.age % 30 < 18, bob = this.calm ? 0 : Math.round(Math.sin(this.age * 0.16) * 3) * k, name = mine && this.specialKey, h = (name ? 64 : 26) * k, W = Math.min(wide, 124 * k), Y = y - h - bob, u = Math.max(2, Math.round(3 * k));
+    g.fillStyle = '#1e1728'; g.fillRect(x - W / 2 - u, Y - u, W + u * 2, h + u * 2); g.fillRect(x - u * 3, Y + h + u, u * 6, u); g.fillRect(x - u * 2, Y + h + u * 2, u * 4, u);
+    g.fillStyle = on ? lite : '#fff6dc'; g.fillRect(x - W / 2, Y, W, h); g.fillRect(x - u * 2, Y + h, u * 4, u); g.fillStyle = look.deep; g.fillRect(x - W / 2 + u, Y + u, W - u * 2, h - u * 2);
+    g.font = `${textSize(20 * k, this.dpr)}px ${FONT}`; const size = Math.min(20 * k, 20 * k * (W - u * 6) / g.measureText(look.name).width);
+    this.label(look.name, x, Y + 13 * k, size, look.color); if (name) { g.save(); g.translate(x, Y + 41 * k); g.scale(1.6, 1.6); this.key(name, 0, 0); g.restore(); }
+  }
   icon(kind) { this.icons ||= new Sprites(184); return this.icons.icon(kind); }
 
   // Power-ups in motion: into the slot when collected, across to the rival when used.
@@ -680,12 +706,14 @@ export class Renderer {
     const g = this.g, slot = i ^ info.side, w = this.wells[slot], wing = this.wings[slot], id = this.stage.chars[slot], s = this.s, k = this.k, bw = s * COLS, bh = s * this.rows, inward = slot ? -1 : 1;
     const shout = this.shout[i], over = match.winner !== null, lost = over && match.winner !== i && !match.blitz, won = over && (match.winner === i || (match.blitz && i === info.side)), { hit, toss } = this.pose[i], calm = this.calm, t = this.age / 60;
     const z = Math.max(1, Math.floor(Math.min(wing.w * 0.92 / PIXELS, bh * 0.44 / 58) * this.dpr)) / this.dpr, foot = w.y + bh + this.F - 4 * k, snap = (n) => Math.round(n * this.dpr) / this.dpr;
-    const mood = lost ? 'sad' : b.nap ? 'blink' : won || shout || toss > 6 ? 'happy' : hit > 8 || b.freeze || b.roar || b.roll || b.shift || this.banner[i] && this.banner[i].kind !== 1 ? 'worried' : b.danger ? 'worried' : 'normal';
+    const mood = lost ? 'sad' : b.nap ? 'blink' : won || shout || toss > 6 ? 'happy' : hit > 8 || b.freeze || b.roar || b.roll || b.shift || this.banner[i] && this.banner[i].kind !== 1 && !this.banner[i].good ? 'worried' : b.danger ? 'worried' : 'normal';
     const f = calm ? 0 : toss / 28, swing = f ? Math.sin((1 - f) * Math.PI) : 0, reel = calm ? 0 : hit / 38, look = mood === 'normal' && (this.age + i * 97) % 210 < 8 ? 'blink' : mood;
     const lean = f > 0.72 ? -(1 - f) * 0.9 : swing * 0.34 - reel * 0.3 - (lost ? 0.3 * Math.min(1, this.ended / 30) : 0), hop = calm ? 0 : won || shout > 30 ? Math.abs(Math.sin(t * 7)) * 5 : reel > 0.7 ? (reel - 0.7) * 16 : swing * 4;
+    const primed = b.ready && !over; if (primed) this.blaze(wing.x, foot, z, id);
     actor(g, id, wing.x + inward * (swing * 9 - reel * 6) * z, foot, { mood: look, wear: this.stage.wear[slot], z, flip: !!slot, lean, hop, snap, breath: !calm && !lost && Math.sin(t * (b.danger ? 9 : 2.6) + i * 2) > 0.2 ? 1 : 0, flash: !calm && hit > 33 ? 0.85 : 0 });
     let size = 17 * k; g.font = `${textSize(size, this.dpr)}px ${FONT}`; size = Math.max(9 * k, Math.min(size, size * wing.w * 0.94 / g.measureText(info.names[i]).width)); this.label(info.names[i], wing.x, foot + 17 * k, size, who(id).theme.frame[0]);
     if (b.ability) { meter(this, b, id, w.x - this.F, w.y + bh + this.F + 6 * k, bw + this.F * 2, 20 * k, true); gain(this, b, i, w); }
+    if (primed && shout <= 40) this.call(b, wing.x, foot - z * 60 - 8 * k, wing.w * 0.94, id, i === info.side);
     if (shout > 40 && !over) {
       const text = who(id).shout, h = Math.min(24 * k, wing.w * 0.15);
       g.save(); g.globalAlpha = Math.min(1, shout / 10); g.translate(wing.x, foot - z * 60 - h - hop * z); g.rotate(slot ? 0.07 : -0.07);

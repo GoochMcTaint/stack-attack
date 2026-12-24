@@ -2,28 +2,36 @@ import { BTN } from '../core/config.js';
 
 export const ACTIONS = [
   ['LEFT', 'Move left'], ['RIGHT', 'Move right'], ['UP', 'Move up'], ['DOWN', 'Move down'],
-  ['SWAP', 'Swap blocks'], ['ROTATE', 'Rotate selector'], ['RAISE', 'Raise stack'], ['POWER', 'Use power-up'], ['PAUSE', 'Pause'],
+  ['SWAP', 'Swap blocks'], ['ROTATE', 'Rotate selector'], ['RAISE', 'Raise stack'], ['POWER', 'Use power-up'], ['SPECIAL', 'Use special'], ['PAUSE', 'Pause'],
 ];
 // Two keys per action. Values are physical keys, so layouts like AZERTY keep their positions.
 export const DEFAULT_KEYS = {
   LEFT: ['ArrowLeft', 'KeyA'], RIGHT: ['ArrowRight', 'KeyD'], UP: ['ArrowUp', 'KeyW'], DOWN: ['ArrowDown', 'KeyS'],
-  SWAP: ['KeyZ', 'KeyJ'], ROTATE: ['KeyX', 'KeyK'], RAISE: ['ShiftLeft', 'KeyL'], POWER: ['Space', 'KeyE'], PAUSE: ['Escape', 'KeyP'],
+  SWAP: ['KeyZ', 'KeyJ'], ROTATE: ['KeyX', 'KeyK'], RAISE: ['ShiftLeft', 'KeyL'], POWER: ['Space', 'KeyE'], SPECIAL: ['KeyQ', 'KeyC'], PAUSE: ['Escape', 'KeyP'],
 };
 const NAMES = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Escape: 'Esc', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', AltLeft: 'L Alt', AltRight: 'R Alt',
   Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
 export const keyName = (code) => (!code ? 'None' : NAMES[code] || code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num '));
 
-// Keys saved before power-ups existed: Space moves from swapping to power-ups.
+// Keys saved before power-ups existed: Space moves from swapping to power-ups. Before specials had a button: they get a free key.
 export function upgradeKeys(k) {
-  if (!k || k.POWER) return k;
+  if (!k) return k;
   const used = () => Object.values(k).flat();
-  for (const list of Object.values(k)) list.forEach((c, i) => { if (c === 'Space') list[i] = used().includes('KeyJ') ? null : 'KeyJ'; });
-  return { ...k, POWER: ['Space', used().includes('KeyE') ? null : 'KeyE'] };
+  if (!k.POWER) {
+    for (const list of Object.values(k)) list.forEach((c, i) => { if (c === 'Space') list[i] = used().includes('KeyJ') ? null : 'KeyJ'; });
+    k = { ...k, POWER: ['Space', used().includes('KeyE') ? null : 'KeyE'] };
+  }
+  if (!k.SPECIAL) { const free = ['KeyQ', 'KeyC', 'KeyF', 'KeyV', 'KeyR', 'KeyT', 'KeyG', 'KeyB', 'KeyN', 'KeyM', 'KeyH', 'KeyU', 'KeyI', 'KeyO', 'KeyY'].filter((c) => !used().includes(c)); k = { ...k, SPECIAL: [free[0] ?? null, free[1] ?? null] }; }
+  return k;
+}
+export function upgradePad(p) {
+  if (!p || p.SPECIAL !== undefined) return p;
+  return { ...p, SPECIAL: [3, 5, 4, 6, 1, 2, 0].find((n) => !Object.values(p).includes(n)) ?? null };
 }
 
 // Controllers. Numbers are positions in the browsers' standard layout, so the same button sits under the same
 // thumb on every brand: 0 is the bottom face button (A on Xbox, Cross on PlayStation). The left stick always moves.
-export const DEFAULT_PAD = { LEFT: 14, RIGHT: 15, UP: 12, DOWN: 13, SWAP: 0, ROTATE: 2, RAISE: 7, POWER: 1, PAUSE: 9 };
+export const DEFAULT_PAD = { LEFT: 14, RIGHT: 15, UP: 12, DOWN: 13, SWAP: 0, ROTATE: 2, RAISE: 7, POWER: 1, SPECIAL: 3, PAUSE: 9 };
 const REST = ['D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
 const PAD_NAMES = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L stick', 'R stick', ...REST, 'Xbox'],

@@ -1,7 +1,7 @@
 // The tutorial: a script played on a real match. No graphics here, so tests can play it through.
 import { Match } from '../core/match.js';
 import { IDLE, SWAP, HOVER } from '../core/board.js';
-import { BTN, COLS, POWERS, POWER_BASE, COUNTDOWN_TICKS } from '../core/config.js';
+import { BTN, COLS, POWERS, ABILITY_COST, POWER_BASE, COUNTDOWN_TICKS } from '../core/config.js';
 
 const MOVE = BTN.LEFT | BTN.RIGHT | BTN.UP | BTN.DOWN;
 const power = (n) => POWERS.indexOf(n);
@@ -70,18 +70,25 @@ export const STEPS = [
   { type: 'read', say: 'Nice, you didn’t even need the colors. It wears off by itself after a few seconds.' },
   { type: 'watch', enter: (L) => { L.me.gray = Math.min(L.me.gray, 45); }, done: (L) => !L.me.gray && settled(L) },
 
+  { part: 'Specials', type: 'read', enter: (L) => { L.me.ability = L.ability; L.me.charge = Math.round(ABILITY_COST[L.ability] * 0.6); }, say: 'One more. Every character has a special. This is {ability}. {about}' },
+  { type: 'do', board: ['RRYRBGYB', ...UNDER], enter: (L) => { L.me.charge = ABILITY_COST[L.ability] - 3; }, allow: MOVE | BTN.SWAP | BTN.ROTATE, target: { x: 2, y: 3 }, done: (L) => L.me.ready && L.saw('clear') && L.after('clear') > 40, say: 'See the bar under your board? Every match fills it, and big ones fill it faster. Yours is nearly full.', todo: 'Swap the bright tiles to fill it.' },
+  { type: 'do', allow: BTN.SPECIAL, done: (L) => L.saw('ability') && L.after('ability') > 180, say: 'It’s full! When your board blazes like that, your special is ready. It waits until you use it.', todo: 'Press {special} to let it loose on me.' },
+  { type: 'read', say: 'I felt that one. The bar takes a while to fill again, so pick your moment.' },
+
   { part: 'You’re ready', type: 'read', say: 'That’s everything. Build combos, set up chains, and keep your stack low. The Powers page explains the other power-ups. I’m going back to sleep.', last: true },
 ];
 export const PARTS = STEPS.filter((s) => s.part).map((s) => s.part);
 
 export class Lesson {
-  constructor() {
+  // ability: the special to teach.
+  constructor(ability = 'nap') {
+    this.ability = ability;
     this.match = new Match(11, { level: 0 });
     this.match.tick = COUNTDOWN_TICKS + 60; // no countdown
     [this.me, this.rival] = this.match.boards;
     for (const b of this.match.boards) { b.training = true; b.lowRows = 0; b.powerIn = 1e9; b.nextRow = b.nextRow.map((c) => (c >= POWER_BASE ? 0 : c)); }
     this.fill(this.rival, PLAIN);
-    this.rows = []; this.index = -1; this.part = 0; this.over = false;
+    this.rows = []; this.held = 0; this.index = -1; this.part = 0; this.over = false;
     this.next();
   }
   get step() { return STEPS[this.index]; }
@@ -116,12 +123,13 @@ export class Lesson {
   // Run one tick. bits: the player's buttons; anything this step does not teach is ignored.
   tick(bits) {
     if (this.paused) return;
-    const s = this.step, was = this.me.prevBits;
+    const s = this.step, was = this.held; this.held = bits; // what is really held down, not what was let through: a refused press is refused once
     bits &= s.allow || 0; if (s.rows && !this.rows.length) bits = 0;
     // A swap only counts on the bright tiles, so the lesson cannot be broken.
     const pressing = bits & BTN.SWAP & ~was;
-    this.nudge = false;
-    if (pressing && s.target && !(at(this) && !this.saw('swap'))) { bits &= ~BTN.SWAP; this.nudge = !this.saw('swap'); }
+    this.nudge = false; if (!(bits & BTN.SWAP)) this.refused = false;
+    if (this.refused) bits &= ~BTN.SWAP;
+    if (pressing && s.target && !(at(this) && !this.saw('swap'))) { bits &= ~BTN.SWAP; this.refused = true; this.nudge = !this.saw('swap'); }
     else if (pressing) bits = BTN.SWAP; // nothing may move the selector in the same instant
     // The coach fidgets with his selector so you can see it freeze.
     const f = this.match.tick % 44, rival = f === 0 ? BTN.LEFT : f === 22 ? BTN.RIGHT : 0;

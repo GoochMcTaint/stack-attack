@@ -32,7 +32,7 @@ export class Board {
     this.ball = null; // pinball: { x, y, vx, vy, t, left, fade }
     this.nextVine = 1;
     this.ability = null; // the character's own trick, see ABILITY_* in config.js
-    this.charge = 0; this.rest = 0; // how full its meter is, and ticks until it may fire again
+    this.charge = 0; this.rest = 0; // how full its meter is, and ticks until it may be full again
     this.cast = null; // set for one tick when it fires at the rival
     this.struck = null; // the rival's, on its way: { name, at }
     this.nap = 0; this.roll = 0; this.shift = 0; this.roar = 0; // ticks left of each
@@ -151,7 +151,7 @@ export class Board {
     this.gravity();
     this.matches();
     const attack = this.finishChain();
-    this.fireAbility();
+    this.charging();
     this.busy = this.isBusy();
     this.danger = this.grid.slice(ROWS - C.DANGER_ROWS).some((r) => r.some((k) => k && k.s === IDLE));
     this.rise(!!(bits & BTN.RAISE) && !this.nap);
@@ -164,7 +164,7 @@ export class Board {
   stepFrozen(bits) {
     this.events = [];
     this.frozen = true;
-    this.input(bits & C.BTN_MASK & ~BTN.SWAP & ~BTN.POWER);
+    this.input(bits & C.BTN_MASK & ~BTN.SWAP & ~BTN.POWER & ~BTN.SPECIAL);
   }
 
   // ---- input -------------------------------------------------------------
@@ -193,6 +193,7 @@ export class Board {
     if (move && (cur.x !== ox || cur.y !== oy)) this.events.push({ type: 'move' });
     if (pressed & BTN.SWAP) this.swap();
     if (pressed & BTN.POWER) this.usePower();
+    if (pressed & BTN.SPECIAL) this.useAbility();
   }
 
   clampCursor() {
@@ -245,10 +246,18 @@ export class Board {
   }
 
   // ---- character abilities ------------------------------------------------
-  fireAbility() {
-    if (this.rest > 0) this.rest--;
-    if (this.ability && this.tick % C.ABILITY_DRIP_TICKS === 0) this.charge = Math.min(C.ABILITY_COST[this.ability], this.charge + 1);
-    if (!this.ability || this.rest || this.charge < C.ABILITY_COST[this.ability]) return;
+  get ready() { return !!this.ability && this.charge >= C.ABILITY_COST[this.ability]; }
+  gain(n) { // one point short of full is as far as it gets while resting
+    if (!this.ability || this.ready) return;
+    this.charge = Math.min(C.ABILITY_COST[this.ability] - (this.rest > 0 ? 1 : 0), this.charge + n);
+    if (this.ready) this.events.push({ type: 'ready', name: this.ability });
+  }
+  charging() {
+    if (this.rest > 0 && --this.rest === 0 && this.charge === C.ABILITY_COST[this.ability] - 1) this.gain(1);
+    if (this.tick % C.ABILITY_DRIP_TICKS === 0) this.gain(1);
+  }
+  useAbility() {
+    if (!this.ready) return;
     this.charge = 0; this.rest = C.ABILITY_REST_TICKS;
     if (this.ability === 'forget') this.recall = C.FORGET_USES; else this.cast = this.ability;
     this.events.push({ type: 'ability', name: this.ability });
@@ -555,7 +564,7 @@ export class Board {
       this.points += C.comboPoints(hit.size) + (link ? C.CHAIN_POINTS : 0);
       const score = Math.round(C.matchScore(hit.size, link ? this.chain + this.mods.links : 1) * this.mods.score / 100);
       this.stats.score += score;
-      if (this.ability) this.charge = Math.min(C.ABILITY_COST[this.ability], this.charge + C.abilityCharge(hit.size, link ? this.chain : 1));
+      this.gain(C.abilityCharge(hit.size, link ? this.chain : 1));
       this.stats.cleared += hit.size;
       this.stats.bestCombo = Math.max(this.stats.bestCombo, hit.size);
       this.stats.bestChain = Math.max(this.stats.bestChain, this.chain);

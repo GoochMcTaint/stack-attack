@@ -153,7 +153,7 @@ export function drawStrike(v, f, from, to) {
 // their pedestal, with the name on it; on narrow ones it runs along the top of the frame.
 export function meter(v, b, id, x, y, w, h, named) {
   const { g, dpr } = v, i = v.boards.indexOf(b), look = ABILITIES[b.ability], [lite, dark] = who(id).theme.frame, u = Math.max(2, Math.round(h / 8)), snap = (n) => Math.round(n * dpr) / dpr, box = (X, Y, W, H, c) => { g.fillStyle = c; g.fillRect(snap(X), snap(Y), snap(W), snap(H)); };
-  const fired = v.fired[i], full = fired > 40 ? 1 : v.filled[i], hot = full > 0.75, blink = !v.calm && v.age % 8 < 4, jolt = v.calm ? 0 : Math.sin(v.jolt[i] * 1.9) * v.jolt[i] * 0.18, n = Math.max(6, Math.round(w / (h * 0.62)));
+  const fired = v.fired[i], ready = b.ready && !fired, full = fired > 40 || ready ? 1 : v.filled[i], hot = full > 0.75, blink = !v.calm && v.age % 8 < 4, jolt = v.calm ? 0 : Math.sin(v.jolt[i] * 1.9) * v.jolt[i] * 0.18, n = Math.max(6, Math.round(w / (h * 0.62)));
   y += jolt; v.meters[i] = { x: x + w * Math.min(0.97, Math.max(0.03, full)), y: y + h / 2 };
   if (hot && !v.calm) for (let k = 0; k * u * 2 < w * full; k++) { // flames along the top once it is nearly there
     const t = Math.max(0, Math.round((full - 0.6) * 5 * (1.2 + Math.sin(k * 2.3 + v.age * 0.31) + Math.sin(k * 0.8 - v.age * 0.19) * 0.7)));
@@ -164,11 +164,11 @@ export function meter(v, b, id, x, y, w, h, named) {
   for (let k = 0; k < n; k++) {
     const f = Math.max(0, Math.min(1, full * n - k)), X = ix + k * seg + 0.5, W = seg - 1.5;
     box(X, iy, W, ih, '#332c47'); if (!f) continue;
-    const white = fired ? blink : hot && blink && k === Math.ceil(full * n) - 1, glint = Math.abs(k - shine) < 1;
+    const white = fired ? blink : ready ? !v.calm && v.age % 30 < 8 : hot && blink && k === Math.ceil(full * n) - 1, glint = Math.abs(k - shine) < 1;
     box(X, iy, W * f, ih, white ? '#ffffff' : lite); box(X, iy + ih * 0.68, W * f, ih * 0.32, white ? '#fff6dc' : dark); box(X, iy, W * f, Math.max(1, ih * 0.16), glint || white ? '#ffffff' : '#ffffff90'); if (glint) box(X, iy, W * f, ih, '#ffffff70');
   }
   if (fired && !v.calm) { const q = 1 - fired / 60, d = q * h * 1.6; g.globalAlpha = 1 - q; g.strokeStyle = '#ffffff'; g.lineWidth = u * 1.5; g.strokeRect(x - d, y - d, w + d * 2, h + d * 2); g.globalAlpha = 1; }
-  if (named) v.label(look.name, x + w / 2, y + h / 2 + 0.5, (fired && !v.calm ? 19 : 14) * v.k, fired ? '#ffe14a' : hot && blink ? '#ffe14a' : '#fff6dc', 'center', INK);
+  if (named) v.label(ready ? `${look.name} ready!` : look.name, x + w / 2, y + h / 2 + 0.5, (fired && !v.calm ? 19 : ready ? 17 : 14) * v.k, fired || ready ? '#ffe14a' : hot && blink ? '#ffe14a' : '#fff6dc', 'center', INK);
 }
 const INK = '#1e1728';
 // Sparks from a match on their way to the bar.

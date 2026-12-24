@@ -73,8 +73,8 @@ Their numbers are in `src/core/config.js` under "Power-ups"; how often they arri
 
 ## Character abilities
 
-Each playable character has one. Matches fill a meter (combos and chains much faster; stronger abilities have bigger meters) and a full meter fires the ability
-by itself, at most every 15 seconds. It does not use a power-up. They are off in Blitz and the tutorial, and Mossgrin has none.
+Each playable character has one. Matches fill a meter (combos and chains much faster; stronger abilities have bigger meters) and once it is
+full the player sets the ability off (Q or C, Y on a controller). The meter cannot be full again for 15 seconds. It does not use a power-up. They are off in Blitz, and Mossgrin has none.
 
 | | Ability | Effect on the rival |
 | --- | --- | --- |

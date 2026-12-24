@@ -255,6 +255,7 @@ export class Audio {
     const v = (x) => x * vol * (TRIM[name] ?? 1);
     switch (name) {
       case 'nap': [79, 76, 72, 69, 64, 60].forEach((n, i) => this.tone(hz(n), { at: i * 0.13, len: 0.4, vol: v(0.1), type: 'sine' })); return this.tone(180, { at: 0.75, len: 0.8, to: 90, vol: v(0.16), type: 'triangle' });
+      case 'ready': this.air(400, 6000, 0.5, v(0.09), { q: 1.5, rise: 0.35, wet: 0.5 }); [60, 67, 72, 76, 79, 84].forEach((n, i) => this.mallet(hz(n), v(0.09), 0.5, { at: i * 0.055 })); return this.body(110, 52, 0.5, v(0.2), { at: 0.33, wet: 0.3 });
       case 'wake': return [72, 79, 84].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.12, vol: v(0.1), type: 'triangle' }));
       case 'sticky': for (let i = 0; i < 6; i++) { this.tone(420 - i * 45, { at: i * 0.07, len: 0.12, to: 130, vol: v(0.2), type: 'sine' }); this.hiss({ at: i * 0.07, len: 0.06, vol: v(0.2), freq: 700 + i * 120, type: 'lowpass' }); } return;
       case 'unstick': return this.tone(170, { len: 0.12, to: 680, vol: v(0.2), type: 'sine' });
@@ -404,6 +405,7 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'stuck') { if (mine) audio.power('stuck'); }
       else if (e.type === 'launch') audio.power('launch', mine ? 1 : 0.8);
       else if (e.type === 'ability') { audio.power('launch', mine ? 1 : 0.8); audio.voice(chars[i], { big: true, vol: mine ? 1 : 0.8 }); if (e.name === 'forget') audio.ability('forget', mine ? 1 : 0.8); }
+      else if (e.type === 'ready') audio.ability('ready', mine ? 1 : 0.35);
       else if (e.type === 'struck') audio.ability(e.name, mine ? 1 : 0.7);
       else if (e.type === 'tricked') { audio.ability('tricked', mine ? 1 : 0.7); audio.voice(chars[1 - i], { vol: 0.8 }); }
       else if (e.type === 'wake' || e.type === 'shift' || e.type === 'unstick') { if (mine) audio.ability(e.type); }
