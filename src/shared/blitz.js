@@ -1,4 +1,5 @@
-// Blitz: score as much as you can against a random rival. Either the clock ends it or, in Survival, your third
+// Blitz: get the highest score you can. A random rival keeps the pressure on, but theirs is never compared with yours:
+// the only one to beat is your own best. Either the clock ends it or, in Survival, your third
 // overflow. Overflowing never ends a timed round: the board is cleared and play goes on. Rules only, no graphics.
 import { PLAYABLE } from './roster.js';
 

@@ -253,7 +253,7 @@ export class Renderer {
     g.fillStyle = '#0b2b33b0'; g.fillRect(w.x, py(-1), bw, s);
 
     const heights = Array.from({ length: COLS }, (_, x) => { let y = ROWS; while (y > 0 && (!b.grid[y - 1][x] || b.grid[y - 1][x].s === FALL)) y--; return y; });
-    const lost = match.winner !== null && match.winner !== i;
+    const lost = match.winner !== null && match.winner !== i && !match.blitz;
     for (let y = 0; y < b.grid.length; y++) for (let x = 0; x < COLS; x++) {
       const k = b.grid[y][x];
       if (!k || k.g) continue;
@@ -400,9 +400,9 @@ export class Renderer {
       g.fillStyle = '#241627'; g.fillRect(-half, -z * 0.95, half * 2, z * 1.9); g.fillStyle = look.deep; g.fillRect(-half, -z * 0.95 + 4, half * 2, z * 1.9 - 8);
       this.label(look.hit, 0, 1, z, look.color); g.restore();
     }
-    if (match.winner !== null) {
-      const t = match.winner === 'draw' ? 'Draw' : lost ? (match.blitz?.seconds ? 'Outscored' : 'Buried') : 'Winner';
-      this.label(t, w.x + bw / 2, w.y + bh * 0.4, Math.min(48, bw * 0.24), lost ? '#fff6dc' : '#ffe788');
+    if (match.winner !== null && !(match.blitz && i !== info.side)) {
+      const t = match.winner === 'draw' ? 'Draw' : match.blitz ? (b.dead ? 'Out of lives' : 'Time!') : lost ? 'Buried' : 'Winner';
+      this.label(t, w.x + bw / 2, w.y + bh * 0.4, Math.min(48, bw * (t.length > 7 ? 0.17 : 0.24)), lost ? '#fff6dc' : '#ffe788');
     }
   }
 
@@ -575,7 +575,7 @@ export class Renderer {
 
   fighter(b, i, info, match, mid) {
     const g = this.g, slot = i ^ info.side, w = this.wells[slot], id = this.stage.chars[slot], s = this.s, bw = s * COLS;
-    const shout = this.shout[i], lost = match.winner !== null && match.winner !== i;
+    const shout = this.shout[i], lost = match.winner !== null && match.winner !== i && !match.blitz;
     const mood = lost ? 'sad' : b.freeze || this.banner[i] && this.banner[i].kind !== 1 ? 'worried' : shout || match.winner === i ? 'happy' : b.danger ? 'worried' : 'normal';
     const wide = this.gap >= 110;
     const room = wide ? Math.min(this.gap * 0.94, s * this.rows * 0.36) : 46;

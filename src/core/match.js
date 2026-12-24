@@ -30,7 +30,7 @@ export class Match {
     if (a.launch !== null) b.hitWith(a.launch);
     if (b.launch !== null) a.hitWith(b.launch);
     if (this.blitz) {
-      if (this.blitz.seconds && this.left === 0) { const [x, y] = [a.stats.score, b.stats.score]; this.winner = x === y ? 'draw' : x > y ? 0 : 1; return; }
+      if (a.dead || (this.blitz.seconds && this.left === 0)) { this.winner = 0; return; } // over. Nobody is compared with anybody
       if (this.clock % BLITZ_STEP === 0) for (const k of this.boards) { k.baseLevel += BLITZ_LEVELS; k.events.push({ type: 'faster' }); }
     }
     if (a.dead || b.dead) this.winner = a.dead && b.dead ? 'draw' : a.dead ? 1 : 0;

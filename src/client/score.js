@@ -14,7 +14,9 @@ const INK = '#1e1728';
 export class ScoreBars {
   constructor(view) { this.view = view; this.tally = { n: 0, chain: 0, step: 0 }; this.stars = null; this.reset(); }
   // goals: in Adventure, the points for your second and third star. reset() leaves them off.
-  reset(goals = null) {
+  // best: in Blitz, the score to beat, shown where the rival's would be. null in other matches.
+  reset(goals = null, best = null) {
+    this.best = best; this.beaten = false;
     this.goals = goals; this.got = 1;
     this.sides = [0, 1].map(() => ({ shown: 0, rolled: 0, groups: [], sparks: [], bump: 0, hot: 0, hand: null, step: 0 }));
     this.tally.n = this.tally.chain = 0;
@@ -39,6 +41,8 @@ export class ScoreBars {
         }
       }
       if (mine && this.goals) this.starred(b, i);
+      if (mine && this.best && !this.beaten && b.stats.score > this.best) { this.beaten = true; this.view.fx[i].push({ kind: 'card', text: 'New best!', wide: true, color: '#2c7a2a', x: 3.5, y: 11, born: b.rowsRisen, t: 0, life: 110 }); this.tally.chain = 5; }
+      if (!mine && this.best !== null) { q.sparks = []; q.groups = []; q.hand = null; q.hot = 0; }
       q.groups = q.groups.filter((m) => m.left > 0);
       q.sparks = q.sparks.filter((k) => {
         if (++k.t < FLIGHT) return true;
@@ -90,13 +94,13 @@ export class ScoreBars {
       } else if (this.goals && i === info.side) {
         this.stars ||= [pixelStar(false), pixelStar(true)]; const d = Math.max(1, Math.round((small ? 12 : 16) * dpr / 11)) * 11 / dpr;
         g.imageSmoothingEnabled = false; for (let k = 0; k < 3; k++) g.drawImage(this.stars[+(k < this.got)], snap(x + u * 2 + k * (d + 1)), snap(mid - d / 2 - 1), d, d); g.imageSmoothingEnabled = true;
-      } else v.label('Score', x + u * 3, mid, z, '#b9aede', 'left', null);
+      } else v.label(this.best !== null && i !== info.side ? 'Your best' : 'Score', x + u * 3, mid, z, '#b9aede', 'left', null);
       if (this.goals && i === info.side) { // how far to the next star
         const [lo, hi] = [[0, this.goals[0]], this.goals][this.got - 1] || [0, 1], f = this.got > 2 ? 1 : Math.max(0, Math.min(1, (q.rolled - lo) / (hi - lo)));
         rect(x + u, y + h - u * 2, w - u * 2, u, '#15101f'); rect(x + u, y + h - u * 2, (w - u * 2) * f, u, this.got > 2 ? '#ffe788' : '#ffc93d');
       }
       // right: the score
-      const text = q.rolled.toLocaleString('en-US'), grow = v.calm ? 1 : 1 + q.bump * 0.018;
+      const mark = this.best !== null && i !== info.side, text = mark ? (this.best ? this.best.toLocaleString('en-US') : 'None yet') : q.rolled.toLocaleString('en-US'), grow = v.calm ? 1 : 1 + q.bump * 0.018;
       g.save(); g.translate(x + w - u * 3, mid); g.scale(grow, grow); v.label(text, 0, 0, small ? 15 : 19, q.hot > 0 ? '#ffe14a' : q.bump ? '#fffbe8' : '#ffe788', 'right', small ? null : INK); g.restore();
 
       // sparks: out to the nearest side, up along the frame, into the number

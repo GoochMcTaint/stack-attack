@@ -320,7 +320,7 @@ export function createApp() {
   function begin(mode, match, bots, names, side) {
     Object.assign(app, { mode, match, bots, names, side });
     app.chars = side ? [view.stage.chars[1], view.stage.chars[0]] : view.stage.chars; // by board
-    input.clear(); view.reset(); if (mode !== 'tutorial') view.score.reset(targets()); audio.setSong(null); tune = pickTune(); overAt = 0; serverResult = null;
+    input.clear(); view.reset(); if (mode !== 'tutorial') view.score.reset(targets(), kind === 'blitz' && mode === 'play' ? bestFor(current.difficulty) || 0 : null); audio.setSong(null); tune = pickTune(); overAt = 0; serverResult = null;
   }
   // A different tune from last time.
   const pickTune = () => { const others = BATTLE_SONGS.filter((s) => s !== tune); return others[Math.floor(Math.random() * others.length)]; };
@@ -422,10 +422,11 @@ export function createApp() {
   // ---- after a match -----------------------------------------------------
   let runBest = false;
   function blitzResult() {
-    const m = app.match, [me, them] = m.boards.map((b) => b.stats), name = who(current.rival).name, level = current.difficulty, key = `${current.way}|${level}`;
-    const stars = starsFor(targets(), me.score); runBest = record('blitz', key, me.score);
+    const m = app.match, me = m.boards[0].stats, level = current.difficulty, old = bestFor(level) || 0, survival = current.way === 'survival';
+    const stars = starsFor(targets(), me.score); runBest = record('blitz', `${current.way}|${level}`, me.score);
     blitzDone(progress, me); save('progress', progress); news = true;
-    finish(current.way === 'survival' ? 'Out of lives' : 'Time’s up!', current.way === 'survival' ? `You lasted ${mmss(Math.floor(m.clock / 60))}.` : me.score === them.score ? `You and ${name} tied.` : me.score > them.score ? `You outscored ${name} by ${points(me.score - them.score)}.` : `${name} outscored you by ${points(them.score - me.score)}.`, true, { stars });
+    const lasted = survival ? `You lasted ${mmss(Math.floor(m.clock / 60))}. ` : '';
+    finish(runBest ? 'New best!' : survival ? 'Out of lives' : 'Time’s up!', lasted + (!old ? 'That is the score to beat.' : runBest ? `You beat your old best by ${points(me.score - old)}.` : me.score === old ? 'You matched your best exactly.' : `${points(old - me.score)} short of your best.`), true, { stars });
   }
   function result() {
     if (kind === 'blitz' && app.mode === 'play') return blitzResult();
@@ -467,7 +468,7 @@ export function createApp() {
     if (kind === 'campaign' && !wasOnline) extra.push(['Story score', points(campaign.score || 0) + (runBest ? ', new best' : '')]);
     if (kind === 'run' && !wasOnline) extra.push(['Run score', points(run.score) + (runBest ? ', new best' : '')]);
     if (kind === 'cpu' && !wasOnline) { const fresh = won && record('cpu', current.level, me.score); extra.push([`Best win on ${title(level)}`, points(best.cpu[current.level] || 0) + (fresh ? ', new best' : '')]); }
-    if (kind === 'blitz') extra.push([`Best on ${title(current.difficulty)}`, points(best.blitz[`${current.way}|${current.difficulty}`]) + (runBest ? ', new best' : '')], [`${who(current.rival).name}’s score`, points(m.boards[1].stats.score)]);
+    if (kind === 'blitz') extra.push([`Best on ${title(current.difficulty)}`, points(bestFor(current.difficulty))]);
     $('stats').innerHTML = [['Score', points(me.score)], ...extra, ...(m.blitz ? [] : [['Time', mmss(Math.floor(m.clock / 60))]]), ['Biggest combo', me.bestCombo], ['Longest chain', me.bestChain]]
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
@@ -788,7 +789,7 @@ export function createApp() {
     soundEvents(audio, m, app.side, app.chars);
     if (m.tick < COUNTDOWN_TICKS && m.tick % (COUNTDOWN_TICKS / 3) === 1) audio.play('count');
     if (m.tick === COUNTDOWN_TICKS) audio.play('go');
-    if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side || m.blitz?.seconds ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number') setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
+    if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number' && !m.blitz) setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
     if (m.tick <= COUNTDOWN_TICKS) return;
     if (m.blitz?.seconds && m.left <= 600 && m.left % 60 === 0) audio.play('count'); // the last ten seconds
     // The music hurries as your stack climbs, and most of all while it is being forced up.
