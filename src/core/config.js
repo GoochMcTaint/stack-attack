@@ -104,8 +104,10 @@ export const BALL_RADIUS = 370;
 
 // Character abilities. Matches fill a meter, bigger ones much faster, and a full meter fires the ability by itself.
 // None of them use up a power-up. Which character has which is in the cast file of the theme.
-export const ABILITY_COST = 50;
+// The stronger an ability, the more it takes to fill its meter. Tuned with thousands of simulated battles.
+export const ABILITY_COST = { nap: 27, sticky: 95, tricky: 135, flap: 76, forget: 36, chameleon: 107, roll: 44, roar: 33 };
 export const abilityCharge = (size, link) => size + (size - MATCH_MIN) * 3 + (link - 1) * 4;
+export const ABILITY_DRIP_TICKS = 90; // one point also comes with time, so slow players see theirs too
 export const ABILITY_REST_TICKS = 900; // never sooner than 15 seconds after the last one
 export const ABILITY_FLIGHT_TICKS = 48; // warning time
 export const NAP_TICKS = 120; // asleep: no buttons at all

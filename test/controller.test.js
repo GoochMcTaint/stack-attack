@@ -47,3 +47,16 @@ test('a page that may not read controllers still runs', () => {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => { throw new Error('SecurityError'); } } });
   assert.equal(new Input().bits(), 0);
 });
+
+test('a mouse click that Steam sends along with a trigger is ignored, but keyboard players keep their mouse', () => {
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
+  const real = performance.now, at = (t) => { performance.now = () => t; };
+  try {
+    const i = new Input(); pads = []; at(0); assert.equal(i.fakeMouse(), false, 'no controller at all');
+    pads = [pad()]; assert.equal(i.fakeMouse(), false, 'one plugged in but never touched');
+    pads[0].buttons[7] = { pressed: false, value: 0.05 }; assert.equal(i.fakeMouse(), true, 'the click can come before the trigger is fully down');
+    pads = [pad([7])]; at(1000); assert.equal(i.fakeMouse(), true); assert.equal(i.bits(), BTN.RAISE);
+    pads = [pad()]; at(60000); assert.equal(i.fakeMouse(), true, 'still on the controller');
+    i.keyAt = 1010; assert.equal(i.fakeMouse(), true, 'a key sent along with the button does not count'); i.keyAt = 50000; assert.equal(i.fakeMouse(), false, 'back on the keyboard');
+  } finally { performance.now = real; }
+});

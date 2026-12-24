@@ -17,6 +17,7 @@ import { Audio, soundEvents, BATTLE_SONGS } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
 import { Renderer } from './render.js';
 import { MenuArt } from './title.js';
+import { Picker } from './pick.js';
 import { drawCharacter, sprite, walker } from './characters.js';
 import { itemIcon } from './wardrobe.js';
 import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
@@ -43,7 +44,7 @@ let keeping = 0;
 const keep = () => { if (globalThis.desktop?.saved) { clearTimeout(keeping); keeping = setTimeout(globalThis.desktop.saved, 150); } }; // the desktop app writes to disk, once for several saves in a row
 
 export function createApp() {
-  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), audio = new Audio();
+  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), audio = new Audio();
   // mode: menu, splash, play, pause, online, over
   const app = {
     input, view, audio, mode: 'menu', screen: 'title', match: null, bots: [null, null], side: 0, names: ['', ''],
@@ -69,7 +70,8 @@ export function createApp() {
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(setup === 'blitz' ? 'blitzMenu' : savedGame() ? 'saveMenu' : 'modes'), blitzMenu: () => show('modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
+    modes: () => toTitle(), powers: () => show(powersFrom), pick: () => { if (!picker.locked) choosing.back(); }, levelMenu: () => show(setup === 'blitz' ? 'blitzMenu' : savedGame() ? 'saveMenu' : 'modes'), blitzMenu: () => show('modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
+    result: () => ($('backMenu').hidden ? $('toMenu') : $('backMenu')).click(),
     options: () => show(optionsFrom), wiping: () => show('options'), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
 
@@ -90,7 +92,7 @@ export function createApp() {
   // Nobody should have to scroll on a wide screen: a page that is too tall is shrunk until it fits.
   function fit() {
     const el = app.screen && $(app.screen);
-    if (!el || el.classList.contains('bare') || app.screen === 'ladder') return;
+    if (!el || el.classList.contains('bare') || app.screen === 'ladder' || app.screen === 'pick') return;
     el.style.zoom = '';
     if (innerWidth < innerHeight) return;
     for (let i = 0, z = 1; i < 4; i++) { // narrower text wraps differently, so look again after each step
@@ -115,15 +117,40 @@ export function createApp() {
   function toTitle() { hangUp(); walkedTo = ''; hero = mine; app.mode = 'menu'; app.match = null; art.replay(); audio.setSong('menu', 0); show('title'); }
   function back() { BACK[app.screen]?.(); }
 
-  // ---- choosing a rival for a CPU battle ---------------------------------
-  function chooseRival() { kind = 'cpu'; app.mode = 'menu'; app.match = null; hero = mine; audio.setSong('menu', 0); show('select'); paintChoice(); }
-  function paintChoice() {
-    const c = who(rival), g = $('bust').getContext('2d');
-    g.clearRect(0, 0, 360, 360); drawCharacter(g, c.id, 'normal', 180, 360, 360, { flip: true });
-    nameplate($('charName'), c); $('charBio').textContent = c.bio; tellAbility($('charAbility'), c.id, true);
-    for (const b of $('cast').children) b.setAttribute('aria-pressed', b.dataset.id === c.id);
+  // ---- choosing a character, before every game ---------------------------
+  // foe: the same line-up, for the rival. done(id) runs once someone is chosen.
+  let choosing = null;
+  function choose(opts) {
+    choosing = opts; app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
+    picker.open(opts.list, opts.id, opts.foe ? [] : wear); picker.facing = opts.foe ? -1 : 1;
+    $('pickTitle').textContent = opts.foe ? 'Choose your rival' : 'Choose your character'; $('confirm').textContent = opts.foe ? 'Fight' : 'Choose'; $('pickLevel').hidden = !opts.foe;
+    $('pickRow').replaceChildren(...opts.list.map((id, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.ariaLabel = who(id).name; b.style.cssText = `--c:${who(id).theme.frame[0]};--e:${who(id).theme.frame[1]}`; b.append(copy(sprite(id, 'normal'), HEAD)); b.onclick = () => { if (picker.to(i, i > picker.at ? 1 : -1)) turned(); $('confirm').focus({ preventScroll: true }); }; return b; }));
+    show('pick'); paintPick(); $('confirm').focus({ preventScroll: true });
+  }
+  function paintPick() {
+    const c = who(picker.id), a = abilityOf(c.id), s = $('pick').style; s.setProperty('--c', c.theme.frame[0]); s.setProperty('--e', c.theme.frame[1]);
+    $('pickBio').textContent = `${c.animal}. ${c.bio}`; $('pickAbility').textContent = a ? a.name : 'None'; $('pickAbout').textContent = a ? (choosing.foe ? a.against : a.about) : 'He never needed one. The stones do as he says.'; $('pickDemo').hidden = !a;
+    [...$('pickRow').children].forEach((b, i) => b.setAttribute('aria-pressed', i === picker.at));
     for (const b of all('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === level);
   }
+  function turned() { audio.play('swap', {}); audio.speak(picker.id); paintPick(); if (!view.calm) $('pickCard').animate?.([{ transform: `translateX(${picker.dir * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'steps(6)' }); }
+  const spin = (d) => { if (!picker.locked) { picker.turn(d); turned(); } };
+  $('pickPrev').onclick = () => spin(-1); $('pickNext').onclick = () => spin(1);
+  $('confirm').onclick = () => {
+    if (picker.locked) return;
+    const { done } = choosing, id = picker.id; audio.voice(id, { big: true }); audio.play('bank', { chain: 4 });
+    setTimeout(() => { if (app.screen === 'pick') done(id); }, picker.lock());
+  };
+  let swipe = null; // a finger dragged across the line-up turns it
+  $('pick').addEventListener('pointerdown', (e) => { swipe = e.target.closest('button') ? null : e.clientX; });
+  $('pick').addEventListener('pointerup', (e) => { const d = swipe === null ? 0 : e.clientX - swipe; swipe = null; if (Math.abs(d) > 36) spin(d < 0 ? 1 : -1); });
+  // Your own character. Whoever you pick is also the one in your profile.
+  function chooseHero(back, done) { choose({ list: (bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE).map((c) => c.id), id: mine, back, done: (id) => { mine = hero = id; save('hero', id); done(); } }); }
+  function chooseRival() {
+    kind = 'cpu'; hero = mine;
+    choose({ foe: true, list: PLAYABLE.map((c) => c.id), id: rival, back: versusCpu, done: (id) => { rival = id; save('rival', id); startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0, difficulty: level }, `${title(level)} CPU`); } });
+  }
+  const versusCpu = () => chooseHero(() => show('quickMenu'), chooseRival);
   function tellAbility(el, id, facing = false) { const a = abilityOf(id), b = document.createElement('b'); el.hidden = !a; if (a) { b.textContent = a.name; el.replaceChildren(b, ` ${facing ? a.against : a.about}`); } }
   const nameplate = (el, c) => el.replaceChildren(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.animal }));
   function fillCast(box, pick, list = PLAYABLE) {
@@ -134,7 +161,6 @@ export function createApp() {
       b.append(copy(sprite(c.id, 'normal'), HEAD), c.name); b.onclick = () => { pick(c.id); audio.speak(c.id); };
     }
   }
-  fillCast($('cast'), (id) => { rival = id; save('rival', id); paintChoice(); });
 
   // ---- rank ---------------------------------------------------------------
   const badges = [0, 1, 2, 3, 4, 5].map(pixelRank);
@@ -218,18 +244,16 @@ export function createApp() {
 
   function copy(src, skip = 0) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height - skip; c.getContext('2d').drawImage(src, 0, -skip); return c; } // skip: rows left off the top
 
-  $('confirm').onclick = () => startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0, difficulty: level }, `${title(level)} CPU`);
   const bestFor = (d) => (setup === 'blitz' ? best.blitz[`${way}|${d}`] : best[setup === 'run' ? 'adventure' : 'runs'][d]);
   let way = '3'; // the kind of Blitz, see src/shared/blitz.js
   function blitz(difficulty) { kind = 'blitz'; hero = mine; startBattle(blitzBattle(hero, way, difficulty, Math.random()), `Blitz: ${WAYS[way].name}`); }
   for (const b of all('[data-way]')) b.onclick = () => { way = b.dataset.way; show('levelMenu'); };
   $('blitz').onclick = () => { setup = 'blitz'; show('blitzMenu'); };
-  for (const b of all('[data-start]')) b.onclick = () => {
-    hero = mine;
+  for (const b of all('[data-start]')) b.onclick = () => chooseHero(() => show('levelMenu'), () => {
     if (setup === 'blitz') return blitz(b.dataset.start);
     if (setup === 'run') { run = newRun(hero, b.dataset.start, seed()); save('adventure', run); return path(); }
     campaign = { hero, level: b.dataset.start, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); ladder();
-  };
+  });
 
   // ---- Story and Adventure: walking to the next battle -------------------
   const savedGame = () => (setup === 'run' ? cleanRun(load('adventure', null)) : load('campaign', null));
@@ -322,7 +346,7 @@ export function createApp() {
   function begin(mode, match, bots, names, side) {
     Object.assign(app, { mode, match, bots, names, side });
     app.chars = side ? [view.stage.chars[1], view.stage.chars[0]] : view.stage.chars; // by board
-    input.clear(); view.reset(); if (mode !== 'tutorial') view.score.reset(targets(), kind === 'blitz' && mode === 'play' ? bestFor(current.difficulty) || 0 : null); audio.setSong(null); tune = pickTune(); overAt = 0; serverResult = null;
+    input.clear(); view.reset(); powerKey(); if (mode !== 'tutorial') view.score.reset(targets(), kind === 'blitz' && mode === 'play' ? bestFor(current.difficulty) || 0 : null); audio.setSong(null); tune = pickTune(); overAt = 0; serverResult = null;
   }
   // A different tune from last time.
   const pickTune = () => { const others = BATTLE_SONGS.filter((s) => s !== tune); return others[Math.floor(Math.random() * others.length)]; };
@@ -480,12 +504,14 @@ export function createApp() {
           : kind === 'blitz' ? ['Play again', 'Change mode', () => blitz(current.difficulty), () => show('blitzMenu')]
           : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
     $('again').textContent = a; $('toMenu').textContent = b; $('again').onclick = go; $('toMenu').onclick = leave;
+    $('backMenu').hidden = leave === toTitle; // the other button already leads out
     $('starShow').hidden = (m.winner === 'draw' && kind !== 'blitz') || verdict === 'Connection lost' || verdict === 'Match cancelled'; $('starShow').ariaLabel = `${got} of 3 stars`;
     $('rankRow').hidden = !rank; $('rankRow').classList.remove('up'); $('rankRow').querySelector('small').textContent = '';
     award = { got, rank, down: 0, step: rank ? paintRank($('rankRow'), rank[0], rank[1], 0) : 0, done: false };
     show('result');
   }
   // The stars land, then the rank counts up, then anything unlocked is announced.
+  $('backMenu').onclick = () => { toTitle(); show('modes'); };
   let award = null, news = false;
   function tell() { if (news) { news = false; earned(); } }
   function paintAward(now) {
@@ -622,10 +648,12 @@ export function createApp() {
   function how(action, verb) { if (device === 'pad') return `${verb ? 'press ' : ''}${padName(input.pad[action], input.family)}`; return device === 'touch' ? `${verb ? 'tap ' : ''}${BUTTON[action]}` : `${verb ? 'press ' : ''}${keyName(input.keys[action][0] || input.keys[action][1])}${CLICK[action] || ''}`; }
   const words = (t) => t && t.replace(/\{(\w+)\}/g, (_, k) => (k === 'coach' ? who(coach).name : k === 'move' ? (device === 'pad' ? 'the D-pad or left stick' : device === 'touch' ? 'the arrow buttons' : ['LEFT', 'RIGHT', 'UP', 'DOWN'].every((a) => input.keys[a][0]?.startsWith('Arrow')) ? (['KeyA', 'KeyD', 'KeyW', 'KeyS'].every((c, i) => input.keys[['LEFT', 'RIGHT', 'UP', 'DOWN'][i]][1] === c) ? 'the arrow keys or WASD' : 'the arrow keys') : ['LEFT', 'RIGHT', 'UP', 'DOWN'].map((a) => keyName(input.keys[a][0] || input.keys[a][1])).join(', ')) : how(k.toUpperCase()))).replace(/\bPress (Swap|Rotate|Raise|Power)\b/g, 'Tap $1').replace(/then press (Swap|Rotate)/g, 'then tap $1');
   let coach = 'dozer', family = 'xbox';
+  // The button that uses a power-up, shown on the slot while one is held.
+  function powerKey() { view.powerKey = device === 'touch' ? null : device === 'pad' ? padName(input.pad.POWER, input.family) : keyName(input.keys.POWER.find(Boolean)); }
   // Instructions follow whatever the player is holding, even if they switch halfway through.
   function using(d) {
     if (d === device && (d !== 'pad' || family === input.family)) return;
-    device = d; family = input.family; document.body.classList.toggle('pad', d === 'pad'); topButton();
+    device = d; family = input.family; powerKey(); document.body.classList.toggle('pad', d === 'pad'); topButton();
     if (lesson && lesson.step.type !== 'watch') { $('coachSay').dataset.text = words(lesson.step.say); if ($('coachDo').textContent) $('coachDo').textContent = words(lesson.step.todo); }
     powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
   }
@@ -701,14 +729,14 @@ export function createApp() {
   $('newName').onkeydown = (e) => { if (e.key === 'Enter') $('ready').click(); };
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
-  for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: chooseRival, player: () => { kind = 'player'; hero = mine; lobby(); } })[b.dataset.mode]();
+  for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: versusCpu, player: () => chooseHero(() => show('quickMenu'), () => { kind = 'player'; lobby(); }) })[b.dataset.mode]();
   $('quickPlay').onclick = () => show('quickMenu');
   const open = (what) => () => { setup = what; show(savedGame() ? 'saveMenu' : 'levelMenu'); };
   $('story').onclick = open('campaign'); $('adventure').onclick = open('run');
   $('newSave').onclick = () => show('levelMenu');
   $('resumeSave').onclick = () => { if (setup === 'run') { run = savedGame(); path(); } else { campaign = savedGame(); ladder(); } };
   for (const b of all('[data-back]')) b.onclick = back;
-  for (const b of all('[data-level]')) b.onclick = () => { level = b.dataset.level; save('level', level); paintChoice(); };
+  for (const b of all('[data-level]')) b.onclick = () => { level = b.dataset.level; save('level', level); paintPick(); };
   $('resume').onclick = togglePause;
   $('pauseOptions').onclick = openOptions('pause');
   $('pausePowers').onclick = openPowers('pause');
@@ -722,13 +750,21 @@ export function createApp() {
     if (roundDone(run, false, 0) === 'over') { save('adventure', null); return runOver(false); }
     save('adventure', run); path();
   };
-  $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#cast')) audio.play('click'); });
+  $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#pick')) audio.play('click'); });
 
   // Move focus to the nearest control in a direction.
   function go(dx, dy) {
-    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => seen(b) && !b.disabled), from = document.activeElement;
-    if (!list.includes(from)) return list[0]?.focus();
+    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => seen(b) && !b.disabled && !(app.screen === 'pick' && b.closest('#pickRow,#pickStage'))), from = document.activeElement;
+    if (!list.includes(from)) return app.screen === 'pick' ? ($('confirm').focus(), dx && spin(dx)) : list[0]?.focus();
     if (from.type === 'range' && dx) { from.value = +from.value + dx; from.oninput(); from.onchange(); return; }
+    if (app.screen === 'pick' && dy) { // from the bottom up: back, choose, difficulty
+      const stops = [$('pick').querySelector('[data-back]'), $('confirm'), ...(choosing.foe ? [$('pickLevel').querySelector('[aria-pressed=true]')] : [])], i = from.dataset?.level ? 2 : Math.max(0, stops.indexOf(from));
+      return stops[Math.max(0, Math.min(stops.length - 1, i - dy))].focus();
+    }
+    if (app.screen === 'pick' && dx) { // left and right turn the line-up, or change the difficulty while that is picked out
+      if (!from.dataset?.level) return spin(dx);
+      const near = dx < 0 ? from.previousElementSibling : from.nextElementSibling; if (near) { near.focus(); near.click(); audio.play('click'); } return;
+    }
     if (from.id === 'thisItem' && dx) { browse(dx); return audio.play('click'); } // left and right flip through the items
     const c = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = c(from);
     let best = null, score = Infinity;
@@ -838,7 +874,8 @@ export function createApp() {
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
     else if (['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu', 'bye', 'options'].includes(app.screen)) { art.title(['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu'].includes(app.screen)); }
     else if (app.screen === 'ladder') walk(now);
-    else art.home(app.screen === 'select' ? rival : hero);
+    else if (app.screen === 'pick') { const { x, y, width: w, height: h } = $('pickStage').getBoundingClientRect(); picker.draw({ x, y, w, h }); if (!$('pickDemo').hidden) picker.demo($('pickDemo')); }
+    else art.home(hero);
     if (app.screen === 'profile') drawModel(now);
     if (app.screen === 'welcome') drawModel(now, 'newModel');
     if (app.screen === 'result' && award) paintAward(now);
@@ -849,7 +886,7 @@ export function createApp() {
   }
 
   toTitle();
-  document.fonts?.load('20px "Jersey 20"').catch(() => {});
+  document.fonts?.load('20px "Stack Pixel"').catch(() => {});
   requestAnimationFrame(frame);
   return app;
 }

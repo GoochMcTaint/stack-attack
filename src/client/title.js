@@ -3,7 +3,7 @@ import { who } from '../shared/roster.js';
 import { drawCharacter, walker, TALL } from './characters.js';
 import { HEAD } from './pixels.js';
 import { paintBackdrop, paintPath, wallTile, titleLook, pixelSize } from './backdrop.js';
-import { FONT } from './render.js';
+import { FONT, textSize } from './render.js';
 import { PALETTE } from './blocks.js';
 import { box } from './sprites.js';
 
@@ -37,7 +37,7 @@ export class MenuArt {
     const v = this.view, k = `${key}|${v.canvas.width}x${v.canvas.height}`;
     let c = this.cache.get(k);
     if (!c) {
-      if (this.cache.size > 10) this.cache.clear();
+      if (this.cache.size > 14) this.cache.clear();
       c = document.createElement('canvas'); c.width = v.canvas.width; c.height = v.canvas.height;
       const g = c.getContext('2d'); g.scale(v.dpr, v.dpr); paintBackdrop(g, v.W, v.H, look, { title });
       this.cache.set(k, c);
@@ -144,7 +144,7 @@ export class MenuArt {
     const pop = v.calm ? 1 : 1 + 1.5 * (1 - ease((t - 0.25) * 4)); g.globalAlpha = v.calm ? 1 : ease((t - 0.25) * 6); v.label('VS', W / 2, H / 2, Math.min(130, W * 0.24) * pop, '#ffe788'); g.globalAlpha = 1;
     v.label(heading, W / 2, 30, 26);
     if (line && (t > 0.6 || v.calm)) {
-      const size = tall ? 18 : 24; g.font = `${size * 1.2}px ${FONT}`;
+      const size = tall ? 18 : 24; g.font = `${textSize(size, v.dpr)}px ${FONT}`;
       const words = line.split(' '), rows = [''], max = tall ? W * 0.62 : W * 0.32;
       for (const w of words) { const next = (rows.at(-1) + ' ' + w).trim(); if (g.measureText(next).width > max) rows.push(w); else rows[rows.length - 1] = next; }
       const bw = Math.max(...rows.map((r) => g.measureText(r).width)) + 32, bh = rows.length * size * 1.3 + 22, x = tall ? 14 : W * 0.75 - bw / 2, y = tall ? 50 : H * 0.1;

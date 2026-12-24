@@ -82,8 +82,8 @@ export class Bot {
     else if (cur.y > y) bit = BTN.DOWN;
     else { bit = BTN.SWAP; this.plan = null; }
     if (this.plan && --p.ttl <= 0) this.plan = null;
-    // Reversed controls: a good CPU mostly remembers, a weak one keeps going the wrong way.
-    if (board.roll && this.rng.int(1000) >= 100 + this.cfg.miss * 1400) bit = { [BTN.LEFT]: BTN.RIGHT, [BTN.RIGHT]: BTN.LEFT, [BTN.UP]: BTN.DOWN, [BTN.DOWN]: BTN.UP }[bit] || bit;
+    // Reversed controls: even a good CPU only remembers half the time.
+    if (board.roll && this.rng.int(1000) >= 480 + this.cfg.miss * 550) bit = { [BTN.LEFT]: BTN.RIGHT, [BTN.RIGHT]: BTN.LEFT, [BTN.UP]: BTN.DOWN, [BTN.DOWN]: BTN.UP }[bit] || bit;
     this.tapped = true;
     this.wait = this.plan ? this.cfg.moveEvery - 2 : this.cfg.think;
     return bit;

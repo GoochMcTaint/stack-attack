@@ -44,9 +44,11 @@ export class Input {
     this.pad = { ...DEFAULT_PAD };
     this.family = 'xbox'; // which names to show for the buttons
     this.connected = false;
+    this.padAt = this.keyAt = -Infinity; // when a controller and the keyboard were last used
     this.stick = 0; this.padHeld = 0; this.menuWas = 0; this.dirWas = 0; this.repeatAt = 0;
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return; // typing, or moving a slider
+      this.keyAt = performance.now();
       const bit = this.map.get(e.code);
       if (!bit || !this.enabled() || ((e.ctrlKey || e.metaKey || e.altKey) && !/^(Control|Alt)/.test(e.code))) return;
       e.preventDefault();
@@ -58,7 +60,7 @@ export class Input {
     const MOUSE = { 0: BTN.SWAP, 2: BTN.ROTATE };
     let touch = false;
     addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true);
-    addEventListener('mousedown', (e) => { if (!touch && MOUSE[e.button] && this.enabled() && e.target?.id === 'view') this.press('mouse' + e.button, MOUSE[e.button]); });
+    addEventListener('mousedown', (e) => { if (!touch && !this.fakeMouse() && MOUSE[e.button] && this.enabled() && e.target?.id === 'view') this.press('mouse' + e.button, MOUSE[e.button]); });
     addEventListener('mouseup', (e) => this.release('mouse' + e.button));
     addEventListener('contextmenu', (e) => { if (this.enabled() || e.target?.id === 'view') e.preventDefault(); });
     addEventListener('blur', () => this.clear());
@@ -107,7 +109,17 @@ export class Input {
     const across = Math.abs(x) > Math.abs(y), far = Math.max(Math.abs(x), Math.abs(y));
     const dir = across ? (x < 0 ? BTN.LEFT : BTN.RIGHT) : (y < 0 ? BTN.UP : BTN.DOWN);
     this.stick = far > 0.55 || (far > 0.35 && this.stick === dir) ? dir : 0;
+    if (mask || this.stick) this.padAt = performance.now();
     return { mask, stick: this.stick };
+  }
+  // Steam can send a mouse click along with a controller button: on a Deck's desktop layout R2 is also a left click and
+  // L2 a right one, so raising the stack would swap too. Clicks only count for someone playing with the keyboard:
+  // never while a controller is in use, and after that not until a key is pressed well clear of any button.
+  fakeMouse() {
+    this.readPad();
+    let pulled = false;
+    try { pulled = [...navigator.getGamepads?.() || []].some((p) => p && (p.buttons[6]?.value > 0.02 || p.buttons[7]?.value > 0.02)); } catch { /* as above */ }
+    return pulled || (this.padAt > -Infinity && this.keyAt < this.padAt + 500);
   }
   padBits() {
     const { mask, stick } = this.readPad();

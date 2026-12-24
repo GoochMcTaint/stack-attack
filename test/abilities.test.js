@@ -10,7 +10,7 @@ const { BTN, POWERS } = C, power = (n) => POWERS.indexOf(n);
 const run = (m, n, a = 0, b = 0) => { for (let i = 0; i < n; i++) m.step(a, b); };
 // Board 1 is hit by the ability of board 0, which has just landed.
 function hit(name) {
-  const m = new Match(6, { abilities: [name, null] }); run(m, C.COUNTDOWN_TICKS); m.boards[0].charge = C.ABILITY_COST; run(m, 1);
+  const m = new Match(6, { abilities: [name, null] }); run(m, C.COUNTDOWN_TICKS); m.boards[0].charge = C.ABILITY_COST[name]; run(m, 1);
   assert.equal(m.boards[0].charge, 0); run(m, C.ABILITY_FLIGHT_TICKS + 1); return [m, m.boards[1], m.boards[0]];
 }
 const colors = (b) => b.grid.flat().filter((k) => k && !k.g).map((k) => k.c).join();
@@ -25,7 +25,7 @@ test('matches fill the meter, bigger ones faster; it fires by itself, uses no po
   while (m.winner === null && m.tick < 9000) { m.step(...bots.map((b, i) => b.update(m.boards[i]))); m.boards.forEach((b, i) => b.events.some((e) => e.type === 'ability') && at[i].push(m.tick)); }
   assert.ok(at[0].length + at[1].length > 1);
   for (const t of at) t.forEach((x, i) => assert.ok(!i || x - t[i - 1] >= C.ABILITY_REST_TICKS));
-  const [n, , me] = (() => { const q = new Match(6, { abilities: ['nap', null] }); run(q, C.COUNTDOWN_TICKS); q.boards[0].held = 0; q.boards[0].charge = C.ABILITY_COST; run(q, 1); return [q, q.boards[1], q.boards[0]]; })();
+  const [n, , me] = (() => { const q = new Match(6, { abilities: ['nap', null] }); run(q, C.COUNTDOWN_TICKS); q.boards[0].held = 0; q.boards[0].charge = C.ABILITY_COST.nap; run(q, 1); return [q, q.boards[1], q.boards[0]]; })();
   assert.equal(me.held, 0); assert.equal(n.boards[0].stats.used, 0);
 });
 test('Nap Time: no button works for 2 seconds', () => {
@@ -51,8 +51,13 @@ test('Flap Flap: blocks are blown about for 2 seconds, then settle without a mat
   const [m, b] = hit('flap'), n = b.grid.flat().filter(Boolean).length; assert.ok(b.grid.flat().filter((k) => k?.wind && k.mix).length > 20);
   run(m, C.FLAP_TICKS - 5); assert.ok(b.grid.flat().some((k) => k?.mix)); run(m, 10); assert.ok(!b.grid.flat().some((k) => k?.mix)); assert.ok(b.grid.flat().filter(Boolean).length >= n);
 });
+test('a shuffle leaves few easy matches behind', () => {
+  let pairs = 0, cells = 0;
+  for (let s = 1; s < 30; s++) { const m = new Match(s), [b] = m.boards; run(m, C.COUNTDOWN_TICKS + 900); b.shuffle(); b.grid.forEach((r, y) => r.forEach((k, x) => { if (!k || k.g || k.c >= C.POWER_BASE) return; cells++; for (const [a, c] of [[1, 0], [0, 1]]) if (b.colorAt(x + a, y + c) === k.c) pairs++; })); }
+  assert.ok(pairs / cells < 0.12, `${pairs} pairs in ${cells} blocks`); // about 0.45 for a plain shuffle
+});
 test('Never Forget: the next power-up works 3 times', () => {
-  const m = new Match(6, { abilities: ['forget', null] }), [a] = m.boards; run(m, C.COUNTDOWN_TICKS); a.charge = C.ABILITY_COST; run(m, 1); assert.equal(a.recall, 3);
+  const m = new Match(6, { abilities: ['forget', null] }), [a] = m.boards; run(m, C.COUNTDOWN_TICKS); a.charge = C.ABILITY_COST.forget; run(m, 1); assert.equal(a.recall, 3);
   a.held = power('scramble'); for (let i = 0; i < 3; i++) { assert.equal(a.held, power('scramble')); run(m, 1, BTN.POWER); run(m, 1); } assert.equal(a.held, null); assert.equal(a.stats.used, 3);
   a.held = 0; run(m, 1, BTN.POWER); assert.equal(a.held, null);
 });

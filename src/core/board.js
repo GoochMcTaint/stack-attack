@@ -247,7 +247,8 @@ export class Board {
   // ---- character abilities ------------------------------------------------
   fireAbility() {
     if (this.rest > 0) this.rest--;
-    if (!this.ability || this.rest || this.charge < C.ABILITY_COST) return;
+    if (this.ability && this.tick % C.ABILITY_DRIP_TICKS === 0) this.charge = Math.min(C.ABILITY_COST[this.ability], this.charge + 1);
+    if (!this.ability || this.rest || this.charge < C.ABILITY_COST[this.ability]) return;
     this.charge = 0; this.rest = C.ABILITY_REST_TICKS;
     if (this.ability === 'forget') this.recall = C.FORGET_USES; else this.cast = this.ability;
     this.events.push({ type: 'ability', name: this.ability });
@@ -315,7 +316,8 @@ export class Board {
   scramble(ticks = C.SCRAMBLE_TICKS, wind = false) {
     for (const [, , k] of this.shuffle()) { k.s = SWAP; k.t = ticks; k.dx = k.dy = 0; k.mix = ticks; k.wind = wind; }
   }
-  // Shuffle the colors of every resting block, leaving no ready-made lines as a gift.
+  // Shuffle the colors of every resting block. Like the rows that rise, the result has no lines and hardly any pairs:
+  // a plain shuffle leaves so many easy matches that it helps more than it hurts.
   shuffle() {
     const spots = [];
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -324,12 +326,19 @@ export class Board {
     }
     const trade = (a, b) => { const c = a[2].c; a[2].c = b[2].c; b[2].c = c; };
     for (let i = spots.length - 1; i > 0; i--) trade(spots[i], spots[this.powerRng.int(i + 1)]);
-    const inLine = ([x, y, k]) => [[1, 0], [0, 1]].some(([ax, ay]) => {
+    const same = ([x, y, k], dx, dy) => this.colorAt(x + dx, y + dy) === k.c;
+    const inLine = (s) => [[1, 0], [0, 1]].some(([ax, ay]) => {
       let run = 1;
-      for (let i = 1; this.colorAt(x + ax * i, y + ay * i) === k.c; i++) run++;
-      for (let i = 1; this.colorAt(x - ax * i, y - ay * i) === k.c; i++) run++;
+      for (let i = 1; same(s, ax * i, ay * i); i++) run++;
+      for (let i = 1; same(s, -ax * i, -ay * i); i++) run++;
       return run >= C.MATCH_MIN;
     });
+    const near = (s) => { let n = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += (same(s, dx, dy) ? 2 : 0) + (same(s, dx * 2, dy * 2) ? 1 : 0); return n; };
+    if (spots.length > 1) for (let i = 0; i < spots.length * 8; i++) { // keep the trades that pull a color apart
+      const a = spots[i % spots.length], b = spots[this.powerRng.int(spots.length)], was = near(a) + near(b);
+      if (a[2].c === b[2].c || !was) continue;
+      trade(a, b); if (near(a) + near(b) > was) trade(a, b);
+    }
     for (let pass = 0; pass < 30; pass++) {
       const bad = spots.filter(inLine);
       if (!bad.length) break;
@@ -546,7 +555,7 @@ export class Board {
       this.points += C.comboPoints(hit.size) + (link ? C.CHAIN_POINTS : 0);
       const score = Math.round(C.matchScore(hit.size, link ? this.chain + this.mods.links : 1) * this.mods.score / 100);
       this.stats.score += score;
-      if (this.ability) this.charge = Math.min(C.ABILITY_COST, this.charge + C.abilityCharge(hit.size, link ? this.chain : 1));
+      if (this.ability) this.charge = Math.min(C.ABILITY_COST[this.ability], this.charge + C.abilityCharge(hit.size, link ? this.chain : 1));
       this.stats.cleared += hit.size;
       this.stats.bestCombo = Math.max(this.stats.bestCombo, hit.size);
       this.stats.bestChain = Math.max(this.stats.bestChain, this.chain);

@@ -52,7 +52,6 @@ The game opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11. The Wi
 | `headless/cli.js` | Terminal runner |
 | `deploy/` | Builds the one-file installer for a hosted server |
 | `desktop/main.cjs`, `steam.cjs` | Desktop window, and the player's Steam display name |
-| `debug/` | Phone buttons and test tools. Debug builds only |
 
 ## Clear timing
 
@@ -72,7 +71,7 @@ Their numbers are in `src/core/config.js` under "Power-ups"; how often they arri
 
 ## Character abilities
 
-Each playable character has one. Matches fill a meter (combos and chains much faster) and a full meter fires the ability
+Each playable character has one. Matches fill a meter (combos and chains much faster; stronger abilities have bigger meters) and a full meter fires the ability
 by itself, at most every 15 seconds. It does not use a power-up. They are off in Blitz and the tutorial, and Mossgrin has none.
 
 | | Ability | Effect on the rival |
@@ -89,7 +88,17 @@ by itself, at most every 15 seconds. It does not use a power-up. They are off in
 The numbers are `ABILITY_*` and those below it in `src/core/config.js`, the rules in `src/core/board.js`, names and text in
 `src/shared/abilities.js`, the drawing in `src/client/abilities.js`. A character's `ability` is set in the theme's `cast.js`.
 
+`src/client/pick.js` draws the character select that comes before every game, including the little board where each ability plays.
+
+## Font
+
+`src/client/font.woff2` is Jersey 10 (SIL Open Font License, `font-license.txt`) with three arrows added in the same pixels.
+It is only sharp at certain sizes: text drawn on the canvas goes through `textSize` in `render.js`, and the style sheet
+rounds to the same steps with `--px`.
+
 ## Controls
+
+While a controller is in use, mouse clicks do not count in a match: Steam can send one along with R2 or L2.
 
 Keyboard and controller defaults are at the top of `src/client/input.js`; players change both under Options. Controllers
 use the browsers' standard button numbers, so one layout covers Xbox, PlayStation and Nintendo pads and only the names shown differ:
@@ -140,13 +149,6 @@ There are 31 perks in 15 lines of one to three tiers (`src/shared/perks.js`). A 
 the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board
 reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
 player only and are never used online.
-
-## Debug overlay
-
-    npm run build:debug       writes dist/stack-attack-debug.html, open it on a phone
-    npm run start:debug       desktop window with the overlay
-
-The normal build never includes it, and nothing in `src/` refers to it. To remove it for good, delete `debug/`.
 
 ## Online play
 

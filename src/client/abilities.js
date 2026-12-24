@@ -149,10 +149,34 @@ export function drawStrike(v, f, from, to) {
   const [x, y] = at(e), z = s * (2.2 + 1.8 * e); drawCharacter(g, v.stage.chars[f.board ^ v.side], 'happy', x, y + z / 2, z, { dpr: v.dpr, flip: !!(f.board ^ v.side) });
 }
 
-// How close the ability is. Wide screens write it on the character's pedestal, narrow ones along the top of the frame.
+// How close the ability is: a segmented bar in the character's colors that heats up as it fills. On wide screens it is
+// their pedestal, with the name on it; on narrow ones it runs along the top of the frame.
 export function meter(v, b, id, x, y, w, h, named) {
-  const { g } = v, look = ABILITIES[who(id).ability], full = b.charge / C.ABILITY_COST, u = Math.max(1, Math.round(h / 8)), lit = full >= 1 || v.fired[v.boards.indexOf(b)] > 0;
-  g.fillStyle = '#1e1728'; g.fillRect(x, y, w, h); g.fillStyle = '#3b3550'; g.fillRect(x + u, y + u, w - u * 2, h - u * 2);
-  g.fillStyle = lit && (v.calm || v.age % 10 < 5) ? '#ffffff' : who(id).theme.frame[0]; g.fillRect(x + u, y + u, Math.round((w - u * 2) * (lit ? 1 : full)), h - u * 2);
-  if (named) v.label(look.name, x + w / 2, y + h / 2 + 0.5, Math.min(h * 0.72, w / look.name.length * 1.5), '#fff6dc');
+  const { g, dpr } = v, i = v.boards.indexOf(b), look = ABILITIES[b.ability], [lite, dark] = who(id).theme.frame, u = Math.max(2, Math.round(h / 8)), snap = (n) => Math.round(n * dpr) / dpr, box = (X, Y, W, H, c) => { g.fillStyle = c; g.fillRect(snap(X), snap(Y), snap(W), snap(H)); };
+  const fired = v.fired[i], full = fired > 40 ? 1 : v.filled[i], hot = full > 0.75, blink = !v.calm && v.age % 8 < 4, jolt = v.calm ? 0 : Math.sin(v.jolt[i] * 1.9) * v.jolt[i] * 0.18, n = Math.max(6, Math.round(w / (h * 0.62)));
+  y += jolt; v.meters[i] = { x: x + w * Math.min(0.97, Math.max(0.03, full)), y: y + h / 2 };
+  if (hot && !v.calm) for (let k = 0; k * u * 2 < w * full; k++) { // flames along the top once it is nearly there
+    const t = Math.max(0, Math.round((full - 0.6) * 5 * (1.2 + Math.sin(k * 2.3 + v.age * 0.31) + Math.sin(k * 0.8 - v.age * 0.19) * 0.7)));
+    if (t) { box(x + u + k * u * 2, y - t * u, u * 2, t * u + 1, lite); if (t > 1) box(x + u + k * u * 2, y - (t - 1) * u, u * 2, (t - 1) * u, '#fff6dc'); }
+  }
+  box(x + u, y, w - u * 2, h, INK); box(x, y + u, w, h - u * 2, INK); // stepped corners
+  const ix = x + u, iw = w - u * 2, iy = y + u, ih = h - u * 2, seg = iw / n, shine = v.calm ? -9 : (v.age * 0.35) % (n * 3);
+  for (let k = 0; k < n; k++) {
+    const f = Math.max(0, Math.min(1, full * n - k)), X = ix + k * seg + 0.5, W = seg - 1.5;
+    box(X, iy, W, ih, '#332c47'); if (!f) continue;
+    const white = fired ? blink : hot && blink && k === Math.ceil(full * n) - 1, glint = Math.abs(k - shine) < 1;
+    box(X, iy, W * f, ih, white ? '#ffffff' : lite); box(X, iy + ih * 0.68, W * f, ih * 0.32, white ? '#fff6dc' : dark); box(X, iy, W * f, Math.max(1, ih * 0.16), glint || white ? '#ffffff' : '#ffffff90'); if (glint) box(X, iy, W * f, ih, '#ffffff70');
+  }
+  if (fired && !v.calm) { const q = 1 - fired / 60, d = q * h * 1.6; g.globalAlpha = 1 - q; g.strokeStyle = '#ffffff'; g.lineWidth = u * 1.5; g.strokeRect(x - d, y - d, w + d * 2, h + d * 2); g.globalAlpha = 1; }
+  if (named) v.label(look.name, x + w / 2, y + h / 2 + 0.5, fired && !v.calm ? 20 : 15, fired ? '#ffe14a' : hot && blink ? '#ffe14a' : '#fff6dc', 'center', INK);
+}
+const INK = '#1e1728';
+// Sparks from a match on their way to the bar.
+export function gain(v, b, i, w) {
+  const m = v.meters[i], { g, s } = v, lite = who(v.stage.chars[i ^ v.side]).theme.frame[0], u = Math.max(3, Math.round(s * 0.16)); if (!m || v.calm) return;
+  for (const q of v.gains[i]) for (let k = 0; k < q.n; k++) {
+    const p = Math.min(1, Math.max(0, (q.t - k * 0.7) / 20)); if (!p || p === 1) continue;
+    const a = k * 2.4, x0 = w.x + (q.x + 0.5) * s + Math.cos(a) * s * 0.9 * Math.sin(p * 3.1), y0 = v.middle(i, q.y + b.rowsRisen - q.born) + Math.sin(a) * s * 0.9 * Math.sin(p * 3.1), e = p * p, x = x0 + (m.x - x0) * e, y = y0 + (m.y - y0) * e;
+    g.fillStyle = INK; g.fillRect(x - u / 2 - 1, y - u / 2 - 1, u + 2, u + 2); g.fillStyle = k % 3 ? lite : '#ffffff'; g.fillRect(x - u / 2, y - u / 2, u, u);
+  }
 }

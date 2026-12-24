@@ -47,7 +47,7 @@ app.whenReady().then(() => {
     width: 1280, height: 900, minWidth: 480, minHeight: 560, backgroundColor: '#0b5f78', title: 'Stack Attack', fullscreen: full, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [...(self ? ['--can-update'] : []), `--player-name=${encodeURIComponent(steamName())}`] },
   });
-  const page = process.argv.includes('--debug') ? 'stack-attack-debug.html' : 'stack-attack.html';
+  const page = 'stack-attack.html';
   const remote = process.env.STACK_ATTACK_SERVER;
   win.loadFile(path.join(__dirname, '..', 'dist', page), remote ? { query: { server: remote } } : {});
   win.webContents.on('before-input-event', (_e, k) => {

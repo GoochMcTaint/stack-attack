@@ -4,7 +4,7 @@
 // lands with the chain's multiplier. It all stays small, and away from where the player is looking.
 import { COLS, POWER_BASE, RISE_UNITS, matchScore, chainMult } from '../core/config.js';
 import { PALETTE } from './blocks.js';
-import { FONT } from './render.js';
+import { FONT, textSize } from './render.js';
 import { pixelStar } from './icons.js';
 
 export const BAR = 26; // height it adds above the board
@@ -88,7 +88,7 @@ export class ScoreBars {
       const n = q.hand;
       if (n && n.t < 200) {
         const pop = v.calm ? 0 : Math.max(0, 6 - n.t) * 0.5, slam = v.calm || n.t > 16 ? 0 : (n.t % 4 < 2 ? 1 : -1);
-        g.font = `${z * 1.2}px ${FONT}`; const a = g.measureText(n.base).width + (small ? 6 : 12), c = g.measureText('x' + n.mult).width + (small ? 6 : 12);
+        g.font = `${textSize(z, dpr)}px ${FONT}`; const a = g.measureText(n.base).width + (small ? 6 : 12), c = g.measureText('x' + n.mult).width + (small ? 6 : 12);
         rect(x + u * 2, y + u + 1 - pop, a, h - u * 2 - 2, '#2f86e8'); v.label(String(n.base), x + u * 2 + a / 2, mid - pop, z, '#ffffff', 'center', null);
         if (n.chain > 1) { rect(x + u * 2 + a + 2, y + u + 1 + slam, c, h - u * 2 - 2, '#e5473f'); v.label('x' + n.mult, x + u * 2 + a + 2 + c / 2, mid + slam, z, '#ffffff', 'center', null); }
       } else if (this.goals && i === info.side) {

@@ -8,10 +8,14 @@ import { Sprites, PALETTE } from './blocks.js';
 import { ScoreBars, BAR } from './score.js';
 import { POWER_LOOK, box, oval } from './sprites.js';
 import { ABILITIES } from '../shared/abilities.js';
-import { drawAbilities, deathRoll, onCursor, onSlot, drawStrike, meter, gooTile, acting } from './abilities.js';
+import { pixelButton } from './icons.js';
+import { drawAbilities, deathRoll, onCursor, onSlot, drawStrike, meter, gain, gooTile, acting } from './abilities.js';
 
 const { COLS, ROWS } = C;
-export const FONT = '"Jersey 20","Trebuchet MS",sans-serif';
+export const FONT = '"Stack Pixel","Trebuchet MS",sans-serif';
+// The font's strokes are 3/28 of its size, so text is only sharp at sizes in steps of 28/3 screen pixels.
+export const textStep = (dpr) => 28 / 3 / dpr;
+export const textSize = (size, dpr) => { const q = textStep(dpr), n = Math.max(1, Math.round(size * 1.26 / q)); return (n * q < 13 ? n + 1 : n) * q; };
 const SHOWN = 13; // rows in view on a screen of ordinary shape. The board has more: the view follows the stack up.
 const HEADER = 62 + BAR, FRAME = 9;
 
@@ -41,7 +45,7 @@ export class Renderer {
   get tally() { return this.score.tally; } // points that landed since last asked, for sound
   setInsets(i) { Object.assign(this.insets, i); this.layout(); }
   setStage(chars, home, wear = [[], []]) { this.stage = { chars, home, wear }; this.layout(); }
-  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; }
+  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
@@ -65,7 +69,7 @@ export class Renderer {
     const W = this.canvas.clientWidth || 1, H = this.canvas.clientHeight || 1, i = this.insets;
     const dpr = Math.min(3, devicePixelRatio || 1);
     this.canvas.width = W * dpr; this.canvas.height = H * dpr;
-    this.dpr = dpr; this.W = W; this.H = H;
+    this.dpr = dpr; this.W = W; this.H = H; document.documentElement.style.setProperty('--px', `${textStep(devicePixelRatio || 1)}px`);
     const aw = W - i.left - i.right, ah = H - i.top - i.bottom;
     const fit = Math.min((ah - HEADER - FRAME - 10) / SHOWN, (aw - FRAME * 4 - 14) / (COLS * 2));
     const s = this.s = Math.max(6, Math.floor(fit * dpr) / dpr); // whole device pixels: crisp tiles
@@ -107,9 +111,9 @@ export class Renderer {
 
   label(text, x, y, size, fill = '#fff6dc', align = 'center', stroke = '#12343a') {
     const g = this.g;
-    size *= 1.2; // the pixel font is small for its size
+    size = textSize(size, this.dpr);
     g.font = `${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle';
-    if (stroke) { g.strokeStyle = stroke; g.lineWidth = size * 0.24; g.lineJoin = 'miter'; g.miterLimit = 2; g.strokeText(text, x, y); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = size * 3 / 14; g.lineJoin = 'miter'; g.miterLimit = 2; g.strokeText(text, x, y); }
     g.fillStyle = fill; g.fillText(text, x, y);
   }
 
@@ -127,7 +131,8 @@ export class Renderer {
             for (let x = e.x; x < e.x + e.w; x++) this.fx[i].push({ kind: 'dust', x, y: e.y, born, t: 0, life: 20 });
           }
         }
-        if (e.type === 'collect') this.flights.push({ board: i, x: e.x, y: e.y, kind: e.kind, kept: e.kept, t: 0, life: e.kept ? 34 : 46 });
+        if (e.type === 'collect') this.flights.push({ board: i, x: e.x, y: e.y, kind: e.kind, kept: e.kept, t: 0, life: e.kept ? 72 : 46 });
+        if (e.type === 'launch' || e.type === 'bomb' || e.type === 'ball' || e.type === 'tricked') this.flights = this.flights.filter((q) => q.board !== i || !q.kept); // used before it even reached the slot
         if (e.type === 'launch') { this.flights.push({ board: i, kind: e.kind, attack: true, t: 0, life: C.POWER_FLIGHT_TICKS }); this.shout[i] = 40; }
         if (e.type === 'hit') { this.banner[i] = { kind: e.kind, t: 0, life: 62 }; this.shake[i] = this.calm ? 0 : 16; }
         if (e.type === 'ability') {
@@ -156,6 +161,7 @@ export class Renderer {
         }
         if (e.type === 'attack') this.orbs.push({ from: i, ...(this.lastClear?.[i] || { x: 4, y: 6 }), size: e.w * e.h, t: 0 });
         if (e.type !== 'clear') continue;
+        if (b.ability && b.charge) this.gains[i].push({ x: e.x, y: e.y, n: Math.min(14, 2 + e.size + e.chain * 2), born, t: 0 });
         if (isShout(e)) this.shout[i] = 70;
         (this.lastClear ||= [])[i] = { x: e.x, y: e.y };
         // Cards rise from the first block: combo size, then chain length.
@@ -174,6 +180,11 @@ export class Renderer {
       if (this.tug[i] > 0) this.tug[i]--;
       if (this.gale[i] > 0) this.gale[i]--;
       if (this.fired[i] > 0) this.fired[i]--;
+      if (this.jolt[i] > 0) this.jolt[i]--;
+      // The meter fills as the sparks reach it, not before.
+      this.gains[i] = this.gains[i].filter((q) => { if (++q.t < 30) return true; this.jolt[i] = 12; return false; });
+      const full = b.ability ? b.charge / C.ABILITY_COST[b.ability] : 0;
+      if (full < this.filled[i]) this.filled[i] = Math.max(full, this.filled[i] - 0.05); else if (!this.gains[i].length) this.filled[i] = Math.min(full, this.filled[i] + 0.02);
       if (this.banner[i] && ++this.banner[i].t >= this.banner[i].life) this.banner[i] = null;
       const boom = this.bombs[i];
       if (boom && ++boom.t === C.BOMB_FUSE_TICKS) { this.banner[i] = { kind: 1, t: 0, life: 48 }; this.shake[i] = this.calm ? 0 : 22; }
@@ -236,12 +247,12 @@ export class Renderer {
     // Narrow screens keep portraits beside the names; wide ones put them between the boards.
     const inset = this.gap >= 110 ? 0 : 46;
     let size = 20;
-    g.font = `${size}px ${FONT}`;
-    const room = this.gap >= 110 ? bw - 48 : bw - inset - 40 - this.tuck;
-    size = Math.max(13, Math.min(size, size * room / (g.measureText(info.names[i]).width * 1.2)));
+    g.font = `${textSize(size, this.dpr)}px ${FONT}`;
+    const room = this.gap >= 110 ? bw - 56 - Math.min(110, bw * 0.4) : bw - inset - 40 - this.tuck;
+    size = Math.max(13, Math.min(size, size * room / g.measureText(info.names[i]).width));
     this.label(info.names[i], slot ? w.x + bw - inset : w.x + inset, w.y - 44, size, '#fff6dc', slot ? 'right' : 'left');
     // Garbage on its way, drawn to scale above the well.
-    let qx = slot ? w.x + (this.gap >= 110 ? 48 : 38 + this.tuck) : w.x + inset + 2, u = Math.min(5, (bw - inset - 34 - this.tuck) / 31);
+    let qx = slot ? w.x + (this.gap >= 110 ? 58 : 44 + this.tuck) : w.x + inset + 2, u = Math.min(5, (bw - inset - 34 - this.tuck) / 31);
     const due = b.shoves.reduce((n, q) => n + q.rows, 0) + b.pushing; // rows about to be forced up
     if (due) {
       const hot = this.age % 8 < 4;
@@ -255,6 +266,7 @@ export class Renderer {
       qx += q.w * u + 7;
     }
 
+    if (b.held !== null && match.winner === null && info.mode !== 'tutorial') this.armed(b, i, w, bw, bh, i === info.side);
     g.save();
     if (b.surge > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 1.7) * s * 0.07, Math.cos(this.age * 2.3) * s * 0.09); // rumble
     if (this.shake[i] > 0) g.translate(0, Math.sin(this.shake[i] * 1.9) * Math.min(5, this.shake[i] * 0.35));
@@ -448,17 +460,40 @@ export class Renderer {
 
   // Where a player's held power-up is shown: the inner corner above their board.
   slotAt(slot) {
-    const w = this.wells[slot], wide = this.gap >= 110, z = wide ? 40 : 30;
+    const w = this.wells[slot], wide = this.gap >= 110, z = wide ? 48 : 36;
     return { x: slot ? w.x + z / 2 - 2 + this.tuck : w.x + this.s * COLS - z / 2 + 2 - this.tuck, y: w.y - FRAME - z / 2 - 3, z };
   }
   slot(b, i, info) {
-    const g = this.g, { x, y, z } = this.slotAt(i ^ info.side), pop = this.slotPop[i];
-    const arriving = this.flights.some((f) => f.board === i && f.kept);
-    box(g, x - z / 2 - 2, y - z / 2 - 2, z + 4, z + 4, z * 0.28, '#12343a'); box(g, x - z / 2, y - z / 2, z, z, z * 0.24, '#fff6dc40');
-    if (b.held === null || arriving) return onSlot(this, b, i, x, y, z);
-    const q = z * (this.calm ? 1 : 1 + Math.sin(this.age * 0.12) * 0.04 + pop * 0.035);
+    const g = this.g, side = i ^ info.side, { x, y, z } = this.slotAt(side), pop = this.slotPop[i], wide = this.gap >= 110, mine = i === info.side;
+    const arriving = this.flights.some((f) => f.board === i && f.kept), has = b.held !== null && !arriving, look = has && POWER_LOOK[b.held], u = Math.max(2, Math.round(z / 16));
+    const plate = (d, c) => { g.fillStyle = c; g.fillRect(x - z / 2 - d, y - z / 2 - d + u, z + d * 2, z + d * 2 - u * 2); g.fillRect(x - z / 2 - d + u, y - z / 2 - d, z + d * 2 - u * 2, z + d * 2); };
+    if (!has) { // an empty socket
+      plate(2, '#1e1728'); plate(-u, '#2f2840'); g.fillStyle = '#4c4366'; for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.fillRect(x + a * z * 0.2 - u / 2, y + c * z * 0.2 - u / 2, u, u);
+      return onSlot(this, b, i, x, y, z);
+    }
+    // Loaded: rays behind it, a bright pulsing frame in its color, its name, and the button that fires it.
+    const beat = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.age * 0.13);
+    if (!this.calm) { g.save(); g.translate(x, y); g.globalAlpha = mine ? 0.55 : 0.3; g.fillStyle = look.color; for (let k = 0; k < 8; k++) { g.rotate(Math.PI / 4); const far = z * (0.72 + 0.1 * Math.sin(this.age * 0.1 + k * 2.4)); g.save(); g.rotate(this.age * 0.012); g.fillRect(z * 0.4, -u, far - z * 0.4, u * 2); g.restore(); } g.restore(); }
+    plate(u + 3, '#1e1728'); plate(u + 1, beat > 0.7 ? '#ffffff' : look.color);
+    const q = z * (this.calm ? 0.96 : 0.96 + beat * 0.05 + pop * 0.045);
     g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(this.icon(b.held), x - q / 2, y - q / 2, q, q); g.restore();
+    if (pop && !this.calm) { g.globalAlpha = pop / 14; const d = (14 - pop) * z * 0.05; g.strokeStyle = '#ffffff'; g.lineWidth = u * 1.5; g.strokeRect(x - z / 2 - d, y - z / 2 - d, z + d * 2, z + d * 2); g.globalAlpha = 1; }
+    if (wide) this.label(look.name, x + (side ? 1 : -1) * (z / 2 + 11), y - 7, 17, look.color, side ? 'left' : 'right');
+    if (mine && this.powerKey && info.mode !== 'tutorial') this.key(this.powerKey, x + (side ? 1 : -1) * z * 0.42, y + z * 0.44);
     onSlot(this, b, i, x, y, z);
+  }
+  // A small picture of the button or key.
+  key(name, x, y) {
+    const g = this.g, face = ['A', 'B', 'X', 'Y', 'Circle', 'Triangle'].includes(name);
+    if (face) { this.keys ||= {}; const img = this.keys[name] ||= pixelButton(name), d = Math.max(1, Math.round(24 * this.dpr / 13)) * 13 / this.dpr; g.imageSmoothingEnabled = false; g.drawImage(img, x - d / 2, y - d / 2, d, d); g.imageSmoothingEnabled = true; return; }
+    g.font = `${textSize(13, this.dpr)}px ${FONT}`; const w = g.measureText(name).width + 10; g.fillStyle = '#1e1728'; g.fillRect(x - w / 2 - 2, y - 10, w + 4, 20); g.fillStyle = '#e9e4f5'; g.fillRect(x - w / 2, y - 8, w, 14); this.label(name, x, y - 0.5, 13, '#1e1728', 'center', null);
+  }
+  // While a power-up is held, lights in its color run around the board's frame.
+  armed(b, i, w, bw, bh, mine) {
+    const g = this.g, { color } = POWER_LOOK[b.held], z = 4, x = w.x - FRAME - 3, y = w.y - FRAME - 3, W = bw + FRAME * 2 + 6, H = bh + FRAME * 2 + 6, all = (W + H) * 2, gap = 26, n = Math.floor(all / gap), run = this.calm ? 0 : this.age * 0.5;
+    g.fillStyle = color; g.globalAlpha = mine ? 1 : 0.55;
+    for (let k = 0; k < n; k++) { let d = (k * all / n + run) % all; const [a, c] = d < W ? [d, 0] : (d -= W) < H ? [W, d] : (d -= H) < W ? [W - d, H] : [0, H - (d - W)]; g.fillRect(x + a - z / 2, y + c - z / 2, z, z); }
+    g.globalAlpha = 1;
   }
   icon(kind) { this.icons ||= new Sprites(184); return this.icons.icon(kind); }
 
@@ -482,7 +517,16 @@ export class Renderer {
       } else {
         const w = this.wells[slot], b = match.boards[f.board], x0 = w.x + (f.x + 0.5) * s, y0 = this.middle(f.board, f.y + b.riseAcc / C.RISE_UNITS);
         const e = Math.max(0, (p - 0.3) / 0.7), q = e * e;
-        if (f.kept) { x = x0 + (home.x - x0) * q; y = y0 + (home.y - y0) * q; z = s * (1 + 1.3 * Math.sin(Math.min(1, p * 1.6) * Math.PI / 2)) * (1 - q) + home.z * q; }
+        if (f.kept) { // leaps out of the stack, shows itself off, then drops into the slot
+          const up = 1 - (1 - Math.min(1, p / 0.22)) ** 3, go = Math.max(0, (p - 0.7) / 0.3) ** 2, mx = w.x + s * COLS / 2, my = w.y + s * this.rows * 0.24, large = s * (f.board === info.side ? 3.4 : 2.4);
+          x = (x0 + (mx - x0) * up) * (1 - go) + home.x * go; y = (y0 + (my - y0) * up) * (1 - go) + home.y * go; z = (s + (large - s) * up) * (1 - go) + home.z * go;
+          if (up > 0.5 && go < 0.25) {
+            const on = Math.min(1, (up - 0.5) * 2) * (1 - go * 4), u = Math.max(3, s * 0.16);
+            g.save(); g.globalAlpha = on; g.beginPath(); g.rect(w.x, w.y, s * COLS, s * this.rows); g.clip(); g.translate(x, y);
+            if (!this.calm) for (let k = 0; k < 12; k++) { g.save(); g.rotate(k * Math.PI / 6 + this.age * 0.02); g.fillStyle = k % 2 ? look.color : '#ffffff'; for (let n = 0; n < 5; n++) g.fillRect(z * 0.62 + n * u * 1.5 + (this.age * 0.4 + k * 3) % (u * 1.5), -u / 2, u, u); g.restore(); }
+            g.restore(); g.globalAlpha = on; this.label(`${look.name}!`, x, y + z * 0.5 + s * 0.65, Math.min(34, s * 0.95), look.color); g.globalAlpha = 1;
+          }
+        }
         else { x = x0; y = y0 - s * 0.8 * Math.sin(Math.min(1, p * 2) * Math.PI / 2) + q * s * 3; z = s * 1.6; rot = q; alpha = 1 - q; }
       }
       g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(rot); g.drawImage(this.icon(f.kind), -z / 2, -z / 2, z, z);
@@ -634,14 +678,15 @@ export class Renderer {
     const bob = this.calm || lost ? 0 : Math.floor((this.age + i * 11) / beat) % 2 ? grid * (shout && !wide ? 3 : 1) : 0; // small portraits hop instead of growing
     const size = base * pop, look = mood === 'normal' && (this.age + i * 97) % 210 < 8 ? 'blink' : mood;
     const cx = wide ? mid : slot ? w.x + bw - 20 : w.x + 20;
-    const foot = (wide ? (slot ? w.y + s * this.rows * 0.4 : w.y + s * this.rows + FRAME) : w.y - FRAME + 2) - 0;
+    const foot = (wide ? (slot ? w.y + s * this.rows * (b.ability ? 0.375 : 0.4) : w.y + s * this.rows + FRAME - (b.ability ? 12 : 0)) : w.y - FRAME + 2) - 0;
     if (wide) { box(g, cx - base * 0.46, foot - 8, base * 0.92, 16, 8, who(id).theme.frame[1]); box(g, cx - base * 0.46, foot - 10, base * 0.92, 14, 7, who(id).theme.frame[0]); }
-    if (b.ability && wide) meter(this, b, id, cx - base * 0.5, foot - 11, base, 18, true); else if (b.ability) meter(this, b, id, w.x, w.y - 8, bw, 6, false);
+    if (b.ability && wide) meter(this, b, id, mid - this.gap * 0.46, foot - 8, this.gap * 0.92, 24, true); else if (b.ability) meter(this, b, id, w.x - 4, w.y - 12, bw + 8, 11, false);
+    if (b.ability) gain(this, b, i, w);
     drawCharacter(g, id, look, cx, foot - (wide ? 8 : 0) - bob, size, { dpr: this.dpr, flip: !!slot, wear: this.stage.wear[slot] });
     if (shout > 40) {
       const text = who(id).shout, z = wide ? Math.min(34, this.gap * 0.17) : 17, x = wide ? cx : slot ? w.x + bw * 0.42 : w.x + bw * 0.58;
       g.save(); g.globalAlpha = Math.min(1, shout / 10); g.translate(x, wide ? foot - size - z * 0.3 : w.y + 26); g.rotate(slot ? 0.07 : -0.07);
-      g.font = `${z * 1.2}px ${FONT}`; const half = g.measureText(text).width / 2 + z * 0.5;
+      g.font = `${textSize(z, this.dpr)}px ${FONT}`; const half = g.measureText(text).width / 2 + z * 0.5;
       box(g, -half, -z * 0.85, half * 2, z * 1.7, 2, '#1e1728'); box(g, -half + 3, -z * 0.85 + 3, half * 2 - 6, z * 1.7 - 6, 0, '#fff6dc');
       this.label(text, 0, 1, z, who(id).theme.frame[1], 'center', null);
       g.restore();

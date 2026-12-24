@@ -194,7 +194,7 @@ export class Audio {
     if (!this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline)) return;
     const v = (x) => x * vol;
     switch (name) {
-      case 'collect': [79, 84, 88, 91, 96].forEach((n, i) => this.tone(hz(n), { at: i * 0.045, len: 0.16, vol: v(0.09), type: 'triangle' })); return;
+      case 'collect': [72, 79, 84, 88, 91, 96].forEach((n, i) => { this.tone(hz(n), { at: i * 0.05, len: 0.2, vol: v(0.13), type: 'triangle' }); this.tone(hz(n), { at: i * 0.05, len: 0.08, vol: v(0.05) }); }); return this.tone(hz(103), { at: 0.32, len: 0.4, vol: v(0.09), type: 'sine' });
       case 'full': this.tone(210, { len: 0.12, vol: v(0.08) }); return this.tone(158, { at: 0.12, len: 0.2, vol: v(0.08) });
       case 'launch': this.tone(240, { len: 0.42, to: 1500, vol: v(0.07), type: 'sawtooth' }); return this.hiss({ len: 0.4, vol: v(0.09), freq: 2400 });
       case 'freeze': [103, 98, 100, 95, 91].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.4, vol: v(0.06), type: 'sine' })); this.hiss({ len: 0.3, vol: v(0.12), freq: 6500, type: 'highpass' }); return this.tone(1400, { at: 0.02, len: 0.35, to: 500, vol: v(0.05), type: 'triangle' });
