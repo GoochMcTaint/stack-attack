@@ -1,8 +1,14 @@
 // Earning collectibles: what a player has done so far, and which items that unlocks.
 // No graphics or storage here. The client saves the progress object after every change.
 import { ITEMS } from './items.js';
+import { PICTURES } from './pictures.js';
 import { who, BOSS } from './roster.js';
-import { rankAfter } from './rank.js';
+import { rankAfter, METALS, STEP } from './rank.js';
+
+// Everything that can be earned: things to wear, and profile pictures.
+export const COLLECTIBLES = [...ITEMS, ...PICTURES.filter((p) => p.unlock)];
+// How many the player has, out of how many they know of.
+export const collected = (p) => [p.got.length, COLLECTIBLES.filter((k) => !k.secret || p.got.includes(k.id)).length];
 
 const LEVELS = ['easy', 'medium', 'hard'];
 const rank = (l) => LEVELS.indexOf(l);
@@ -17,7 +23,7 @@ export function cleanProgress(v) {
   const list = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string'))] : []);
   // Battles won before there were ranks count too, as plain two-star wins.
   const before = () => Object.entries(wins).reduce((n, [k, times]) => { for (let i = 0; i < times; i++) n = rankAfter(n, { won: true, level: k.split('|')[1], stars: 2, chain: 1 }, !!wins[`${BOSS.id}|hard`]); return n; }, 0);
-  return { rank: Number.isFinite(o.rank) ? num(o.rank) : before(), wins, runs: list(o.runs).filter((r) => rank(r.split('|')[1]) >= 0), tutorial: o.tutorial === true, chain: num(o.chain), combo: num(o.combo), score: num(o.score), streak: num(o.streak), now: num(o.now), powers: num(o.powers), fast: num(o.fast), comeback: o.comeback === true, got: list(o.got).filter((id) => ITEMS.some((k) => k.id === id)) };
+  return { rank: Number.isFinite(o.rank) ? num(o.rank) : before(), wins, runs: list(o.runs).filter((r) => rank(r.split('|')[1]) >= 0), tutorial: o.tutorial === true, chain: num(o.chain), combo: num(o.combo), score: num(o.score), streak: num(o.streak), now: num(o.now), powers: num(o.powers), fast: num(o.fast), comeback: o.comeback === true, got: list(o.got).filter((id) => COLLECTIBLES.some((k) => k.id === id)) };
 }
 
 // What happened. Best chain, combo and score count from any finished battle, won or lost.
@@ -47,6 +53,7 @@ export function toward(u, p) {
     for (const [k, v] of Object.entries(p.wins)) { const [r, l] = k.split('|'); if ((!u.rival || u.rival === r) && (!u.level || rank(l) >= rank(u.level))) n += v; }
     return [n, u.times || 1];
   }
+  if (u.type === 'rank') return [p.rank, METALS.indexOf(u.metal) * 5 * STEP];
   if (u.type === 'fast') return [p.fast && p.fast < u.seconds ? 1 : 0, 1];
   if (u.type === 'comeback') return [p.comeback ? 1 : 0, 1];
   if (u.type === 'story') {
@@ -62,6 +69,7 @@ export function describe(u) {
     case 'tutorial': return 'Finish the tutorial';
     case 'beat': return `Beat ${u.rival ? who(u.rival).name : u.times > 1 ? `${u.times} enemies` : 'an enemy'}${on}${u.rival && u.times > 1 ? ` ${u.times} times` : ''}`;
     case 'story': return `Finish Story${u.hero ? ` as ${who(u.hero).name}` : ''}${u.heroes > 1 ? ` as ${u.heroes} different characters` : ''}${on}${u.flawless ? ' without losing a battle' : ''}`;
+    case 'rank': return `Reach ${u.metal} rank`;
     case 'streak': return `Win ${u.n} battles in a row`;
     case 'powers': return `Use ${u.n} power-ups`;
     case 'fast': return `Win a battle in under ${u.seconds % 60 ? `${u.seconds} seconds` : u.seconds === 60 ? '1 minute' : `${u.seconds / 60} minutes`}`;
@@ -75,7 +83,7 @@ export function describe(u) {
 
 // Marks everything now earned, and returns only what is new.
 export function claim(p) {
-  const fresh = ITEMS.filter((k) => { const [have, need] = toward(k.unlock, p); return have >= need && !p.got.includes(k.id); });
+  const fresh = COLLECTIBLES.filter((k) => { const [have, need] = toward(k.unlock, p); return have >= need && !p.got.includes(k.id); });
   p.got.push(...fresh.map((k) => k.id));
   return fresh;
 }

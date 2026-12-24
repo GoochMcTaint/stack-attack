@@ -10,6 +10,7 @@
 //   { type: 'fast', seconds }                       win a battle in less than this
 //   { type: 'comeback' }                            win after your stack touched the top
 //   { type: 'tutorial' }
+//   { type: 'rank', metal }                         reach that rank
 // Everything but type is optional. level means that difficulty or a harder one.
 export const SLOTS = [['eyewear', 'Eyewear'], ['hats', 'Hats'], ['clothes', 'Clothes'], ['accessories', 'Accessories']];
 export const ITEMS = [

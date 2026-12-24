@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/shared/items.js';
-import { cleanProgress, battleDone, storyDone, bossOpen, toward, describe, claim } from '../src/shared/unlocks.js';
+import { PICTURES, cleanPicture } from '../src/shared/pictures.js';
+import { COLLECTIBLES, collected, cleanProgress, battleDone, storyDone, bossOpen, toward, describe, claim } from '../src/shared/unlocks.js';
 import { rankOf, rankAfter, METALS, FREE_TOP, NO_BOSS_TOP } from '../src/shared/rank.js';
 import { PLAYABLE, BOSS, who } from '../src/shared/roster.js';
 
@@ -11,15 +12,16 @@ const has = (p, id) => { claim(p); return p.got.includes(id); };
 
 test('everything starts locked, with a goal that can be read and reached', () => {
   const p = cleanProgress(null); assert.deepEqual(claim(p), []);
-  for (const k of ITEMS) {
+  for (const k of COLLECTIBLES) {
     assert.ok(describe(k.unlock).length > 8 && !/undefined|NaN/.test(describe(k.unlock)), k.id);
     const [have, need] = toward(k.unlock, p); assert.equal(have, 0); assert.ok(need >= 1);
     for (const id of [k.unlock.rival, k.unlock.hero].filter(Boolean)) assert.equal(who(id)?.id, id);
   }
-  assert.equal(new Set(ITEMS.map((k) => describe(k.unlock))).size, ITEMS.length, 'no two items share a goal');
+  assert.equal(new Set(COLLECTIBLES.filter((k) => !k.secret).map((k) => describe(k.unlock))).size, COLLECTIBLES.filter((k) => !k.secret).length, 'no two items share a goal');
   for (const c of PLAYABLE) { for (const l of ['easy', 'medium', 'hard']) { win(p, c.id, l, 2); win(p, BOSS.id, l); storyDone(p, { hero: c.id, level: l, flawless: true }); } }
-  p.tutorial = true; battleDone(p, { won: false, rival: 'pip', level: 'easy', stats: { bestChain: 9, bestCombo: 9, score: 1e6, used: 30 } }); battleDone(p, { won: true, rival: 'pip', level: 'easy', seconds: 50, stats: { ...none, peril: true } });
-  assert.equal(claim(p).length, ITEMS.length); assert.deepEqual(claim(p), [], 'each item is announced once');
+  p.tutorial = true; battleDone(p, { won: false, rival: 'pip', level: 'easy', stats: { bestChain: 9, bestCombo: 9, score: 1e6, used: 80 } }); battleDone(p, { won: true, rival: 'pip', level: 'easy', seconds: 40, stats: { ...none, peril: true } });
+  for (let i = 0; i < 200; i++) win(p, BOSS.id, 'hard');
+  assert.equal(claim(p).length, COLLECTIBLES.length); assert.deepEqual(claim(p), [], 'each item is announced once');
 });
 
 test('difficulty means that one or harder, and losses never count as wins', () => {
@@ -56,4 +58,13 @@ test('rank: Wood 5 to Diamond 1, with Hard needed past Gold 3 and Mossgrin for t
 test('Mossgrin joins only after Story on Hard, and older progress earns a starting rank', () => {
   const p = cleanProgress(null); assert.equal(p.rank, 0); storyDone(p, { hero: 'pip', level: 'medium', flawless: true }); assert.ok(!bossOpen(p)); storyDone(p, { hero: 'pip', level: 'hard', flawless: false }); assert.ok(bossOpen(p));
   const old = cleanProgress({ wins: { 'pip|medium': 10, 'jinx|easy': 4 } }); assert.ok(old.rank > 200); assert.equal(cleanProgress(JSON.parse(JSON.stringify(old))).rank, old.rank); assert.equal(cleanProgress({ rank: 7, wins: { 'pip|hard': 50 } }).rank, 7);
+});
+
+test('profile pictures: eight are free, the rest are earned, and Mossgrin\u2019s stays a secret until then', () => {
+  assert.equal(PICTURES.filter((p) => !p.unlock).length, PLAYABLE.length); assert.equal(new Set(PICTURES.map((p) => p.id)).size, PICTURES.length); assert.ok(PICTURES.every((p) => !ITEMS.some((k) => k.id === p.id)));
+  const p = cleanProgress(null), all = collected(p)[1]; assert.equal(all, COLLECTIBLES.length - 1);
+  win(p, 'pip', 'easy', 2); assert.ok(!has(p, 'pic-tile-frog')); win(p, 'pip', 'easy'); assert.ok(has(p, 'pic-tile-frog')); assert.equal(collected(p)[1], all);
+  p.rank = 1499; assert.ok(!has(p, 'pic-silver')); p.rank = 1500; assert.ok(has(p, 'pic-silver')); assert.equal(rankOf(1500).name, 'Silver 5');
+  storyDone(p, { hero: 'pip', level: 'hard', flawless: false }); assert.ok(has(p, 'pic-mossgrin')); assert.equal(collected(p)[1], all + 1);
+  assert.equal(cleanPicture('pic-bomb'), 'pic-bomb'); assert.equal(cleanPicture({}), PICTURES[0].id); assert.equal(cleanPicture('<b>', 'pic-pip'), 'pic-pip');
 });

@@ -4,6 +4,7 @@ import { Room } from './room.js';
 import { canPlay } from '../src/shared/roster.js';
 import { cleanWear } from '../src/shared/items.js';
 import { PROTOCOL } from '../src/net/protocol.js';
+import { cleanPicture } from '../src/shared/pictures.js';
 
 const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O
 const random = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -43,7 +44,7 @@ export class Hub {
     if (m.t === 'leave') return this.idle(c);
     // Everything below puts the player in line for a match, so a character is required.
     if (!canPlay(m.char)) return c.send({ t: 'error', text: 'Pick a character first.' });
-    c.char = m.char; c.wear = cleanWear(m.wear);
+    c.char = m.char; c.wear = cleanWear(m.wear); c.pic = cleanPicture(m.pic, `pic-${m.char}`);
     if (m.t === 'open') {
       this.idle(c);
       do c.code = Array.from({ length: 4 }, () => CODE[random(CODE.length)]).join(''); while (this.lobbies.has(c.code));
@@ -62,7 +63,7 @@ export class Hub {
   }
 
   list() {
-    return { t: 'lobbies', list: [...this.lobbies].map(([code, h]) => ({ code, name: h.player.name, rating: h.player.rating, char: h.char })) };
+    return { t: 'lobbies', list: [...this.lobbies].map(([code, h]) => ({ code, name: h.player.name, rating: h.player.rating, char: h.char, pic: h.pic })) };
   }
   announce() { const l = this.list(); for (const c of this.online.values()) if (c.browsing && !c.room) c.send(l); }
 

@@ -16,7 +16,7 @@ export class OnlineClient {
 
   send(msg) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); }
   browse() { this.send({ t: 'browse' }); }
-  openLobby(char, wear) { this.send({ t: 'open', char, wear }); }
+  openLobby(char, wear, pic) { this.send({ t: 'open', char, wear, pic }); }
   join(code, char, wear) { this.send({ t: 'join', code, char, wear }); }
   queue(char, wear) { this.send({ t: 'queue', char, wear }); }
   leave() { this.send({ t: 'leave' }); }

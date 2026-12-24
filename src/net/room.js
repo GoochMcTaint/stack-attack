@@ -1,13 +1,14 @@
 import { LockstepSession } from './lockstep.js';
 import { TIMINGS, RULES, BTN_MASK } from '../core/config.js';
 import { PROTOCOL } from './protocol.js';
+import { cleanPicture } from '../shared/pictures.js';
 import { canPlay } from '../shared/roster.js';
 import { cleanWear } from '../shared/items.js';
 
 // Player-to-player lobbies for the claude.ai page, where there is no match server to reach.
 // Everyone with the page open shares a "room"; each player publishes one small object there
 // (their presence) and the newest copy always arrives. Same methods and callbacks as OnlineClient.
-//   l: open lobby { code, name, char, wear }        j: asking to join { to, code, name, char, wear, ok }
+//   l: open lobby { code, name, char, wear, pic }        j: asking to join { to, code, name, char, wear, ok }
 //   o: host's answer { to, code }             m: match { to, code, seed, delay, chars, wear, names, timing }
 //   g: game { id, a: frames received, s: first frame, i: inputs in hex, h: [tick, hash], left }
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -26,10 +27,10 @@ export class RoomClient {
   say(patch) { this.room.presence(patch).catch(() => {}); }
 
   browse() { this.shown = ''; this.look(); }
-  openLobby(char, wear = []) {
+  openLobby(char, wear = [], pic = null) {
     this.leave();
     this.code = Array.from({ length: 4 }, () => LETTERS[random(LETTERS.length)]).join(''); this.char = char; this.wear = cleanWear(wear);
-    this.say({ l: { v: PROTOCOL, code: this.code, name: this.name, char, wear: this.wear } });
+    this.say({ l: { v: PROTOCOL, code: this.code, name: this.name, char, wear: this.wear, pic } });
     this.on.lobby?.(this.code);
   }
   join(code, char, wear = []) {
@@ -68,7 +69,7 @@ export class RoomClient {
     if (this.join_) this.asGuest(others.find((p) => p.peer === this.join_.to));
     if (this.game && !this.game.over) return;
     const list = others.filter((p) => p.presence.l?.v === PROTOCOL && /^[A-Z]{4}$/.test(p.presence.l.code) && canPlay(p.presence.l.char))
-      .map(({ presence: { l } }) => ({ code: l.code, name: text(l.name, 16), char: l.char }));
+      .map(({ presence: { l } }) => ({ code: l.code, name: text(l.name, 16), char: l.char, pic: cleanPicture(l.pic, `pic-${l.char}`) }));
     const key = JSON.stringify(list);
     if (key !== this.shown) { this.shown = key; this.on.lobbies?.(list); }
   }

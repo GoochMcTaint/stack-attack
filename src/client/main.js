@@ -23,7 +23,10 @@ import { Curtain } from './curtain.js';
 import { drawCharacter, sprite, walker } from './characters.js';
 import { itemIcon } from './wardrobe.js';
 import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
-import { cleanProgress, battleDone, blitzDone, storyDone, bossOpen, bossBeaten, toward, describe, claim } from '../shared/unlocks.js';
+import { PICTURES, cleanPicture } from '../shared/pictures.js';
+import { pictureArt } from './pictures.js';
+import { Reveal } from './reveal.js';
+import { cleanProgress, battleDone, blitzDone, storyDone, bossOpen, bossBeaten, toward, describe, claim, collected } from '../shared/unlocks.js';
 import { HEAD } from './pixels.js';
 import { PALETTE, drawBlock } from './blocks.js';
 import { POWER_LOOK } from './sprites.js';
@@ -46,7 +49,7 @@ let keeping = 0;
 const keep = () => { if (globalThis.desktop?.saved) { clearTimeout(keeping); keeping = setTimeout(globalThis.desktop.saved, 150); } }; // the desktop app writes to disk, once for several saves in a row
 
 export function createApp() {
-  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), intro = new Picker(view, art), audio = new Audio(), stage = new Stage(view), curtain = new Curtain($('curtain'), audio, view.calm);
+  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), audio = new Audio(), stage = new Stage(view), curtain = new Curtain($('curtain'), audio, view.calm);
   // mode: menu, splash, play, pause, online, over
   const app = {
     input, view, audio, mode: 'menu', screen: 'title', match: null, bots: [null, null], side: 0, names: ['', ''],
@@ -57,6 +60,8 @@ export function createApp() {
    // who is playing: the profile's animal, or the one a story or adventure was started with
   const progress = cleanProgress(load('progress', null)), owned = (id) => progress.got.includes(id); // see src/shared/unlocks.js
   if (!canPlay(hero) || (hero === BOSS.id && !bossOpen(progress))) hero = 'pip';
+  const havePic = (p) => !p.unlock || owned(p.id);
+  let picture = cleanPicture(load('picture', `pic-${hero}`)); if (!havePic(PICTURES.find((p) => p.id === picture))) picture = PICTURES[0].id; // the player's own; characters are picked before each game
   let mine = hero, wear = cleanWear(load('wear', [])).filter(owned);
   if (!who(rival) || rival === BOSS.id) rival = 'jinx';
   if (!['easy', 'medium', 'hard'].includes(level)) level = 'medium';
@@ -83,7 +88,7 @@ export function createApp() {
     for (const s of $('panel').children) s.hidden = s.id !== id;
     if (!id) { prompts(); document.activeElement?.blur(); return; }
     prompts(); $('panel').scrollTop = 0; fit(); // the bar takes some of the height
-    if (id === 'title' || id === 'modes') { $(id).append($('toProfile')); const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
+    if (id === 'title' || id === 'modes') { $(id).append($('toProfile')); const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); portrait($('mePic'), picture); topButton(); }
     if (id === 'levelMenu') for (const b of all('[data-start]')) { const s = bestFor(b.dataset.start); b.dataset.tip = s ? `Your best: ${points(s)}` : 'No score yet.'; }
     $('panel').querySelectorAll('.menu').forEach((s) => { if (!s.hidden) document.documentElement.style.setProperty('--head', `url(${headOf(hero)})`); }); prompts();
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
@@ -109,7 +114,8 @@ export function createApp() {
   // Puts the keys on the buttons, and lists along the bottom what can be done from here.
   function prompts() {
     const root = document.documentElement.style; root.setProperty('--key-go', keyArt(0)); root.setProperty('--key-back', keyArt(1)); document.body.classList.toggle('touch', device === 'touch');
-    const page = !lesson && !splash && device !== 'touch' && app.screen && $(app.screen); $('prompts').hidden = !page; $('game').classList.toggle('keyed', !!page); if (!page) return;
+    if (reveal.open) $('revealGo').replaceChildren(...(device === 'touch' ? [] : [device === 'pad' ? pixelButton(padName(0, input.family)) : Object.assign(document.createElement('kbd'), { textContent: 'Space' })]), device === 'touch' ? 'Tap to continue' : 'Continue');
+    const page = !reveal.open && !lesson && !splash && device !== 'touch' && app.screen && $(app.screen); $('prompts').hidden = !page; $('game').classList.toggle('keyed', !!page); if (!page) return;
     const at = document.activeElement, near = page.contains(at) ? at : null, back = BACK[app.screen] && backButton();
     for (const b of $('panel').querySelectorAll('[data-key]')) if (b !== back) delete b.dataset.key;
     if (back) back.dataset.key = 'back';
@@ -130,6 +136,7 @@ export function createApp() {
   const SCENE = '#toProfile,#toOptions,#learn,#ready,#toPowers,[data-start],[data-mode],#resumeSave,#runAgain,#runDone,#leaveLadder,#endDone,#fight,#again,#toMenu,#backMenu,#quit,#perkCards button';
   $('panel').addEventListener('click', (e) => { // pressed: hold the button's own action until the screen is covered
     const b = e.target.closest('button'); if (!b) return;
+    if (app.screen === 'result' && tell()) { award.done = true; e.stopPropagation(); e.preventDefault(); return; } // the prizes first, then on with it
     if (curtain.busy && !b.passing) { e.stopPropagation(); e.preventDefault(); return; }
     if (b.passing || curtain.calm || !b.matches(SCENE) || (b.id === 'quit' && kind === 'run' && !quitting) || (b.id === 'ready') || (b.closest('#perkCards') && performance.now() - shownAt < 350)) return;
     e.stopPropagation(); e.preventDefault(); audio.play('click'); swapTo(() => { b.passing = true; b.click(); b.passing = false; });
@@ -228,14 +235,6 @@ export function createApp() {
   const versusCpu = () => chooseHero(() => show('quickMenu'), chooseRival);
   function tellAbility(el, id, facing = false) { const a = abilityOf(id), b = document.createElement('b'); el.hidden = !a; if (a) { b.textContent = a.name; el.replaceChildren(b, ` ${facing ? a.against : a.about}`); } }
   const nameplate = (el, c) => el.replaceChildren(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.animal }));
-  function fillCast(box, pick, list = PLAYABLE) {
-    box.replaceChildren();
-    for (const c of list) {
-      const b = box.appendChild(document.createElement('button'));
-      b.type = 'button'; b.dataset.id = c.id; b.style.cssText = `--c:${c.theme.frame[0]};--e:${c.theme.frame[1]}`;
-      b.append(copy(sprite(c.id, 'normal'), HEAD), c.name); b.onclick = () => { pick(c.id); audio.speak(c.id); };
-    }
-  }
 
   // ---- rank ---------------------------------------------------------------
   const badges = [0, 1, 2, 3, 4, 5].map(pixelRank);
@@ -271,35 +270,50 @@ export function createApp() {
   const trying = () => { const item = app.screen === 'profile' && page === 'items' && shelf()[at]; return item && !owned(item.id) ? cleanWear([...others(), item.id]) : wear; };
   const LOCK = ['..kkkkk..', '.kwwwwwk.', '.kw...wk.', '.kw...wk.', 'kkkkkkkkk', 'kyyyyyyyk', 'kyyykyyyk', 'kyyykyyyk', 'kyyyyyyyk', 'kkkkkkkkk'];
 
-  // Saves progress, and announces anything it has just unlocked.
-  let toastFor = 0;
+  // ---- profile pictures ----
+  function portrait(el, id, locked = false) { const g = el.getContext('2d'); g.clearRect(0, 0, 40, 40); g.drawImage(pictureArt(id), 0, 0); if (locked) { g.fillStyle = '#1e1728b0'; g.fillRect(0, 0, 40, 40); lock(g, 29, 28); } }
+  const lock = (g, a, b) => LOCK.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') { g.fillStyle = { k: '#1e1728', w: '#c9cfdd', y: '#ffc93d' }[k]; g.fillRect(a + x, b + y, 1, 1); } }));
+  let looking = null; // the picture picked out in the profile, which may still be locked
+  function fillPics(box, list, done) {
+    box.replaceChildren(...list.map((p) => {
+      const b = document.createElement('button'), c = document.createElement('canvas'), have = havePic(p); c.width = c.height = 40; portrait(c, p.id, !have);
+      b.type = 'button'; b.dataset.id = p.id; b.ariaLabel = have ? p.name : `${p.name}, locked`; b.append(c);
+      b.onfocus = () => { looking = p; done(); }; b.onclick = () => { looking = p; if (have) { picture = p.id; if (app.screen === 'profile') save('picture', picture); } done(); }; return b;
+    }));
+  }
+  const pressPics = (box) => { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.id === picture); };
+
+  // Saves progress, and shows anything it has just unlocked. True if there was something.
+  const reveal = new Reveal($, audio, view.calm, () => { const el = heldFocus; heldFocus = null; input.clear(); if (el?.isConnected && seen(el)) el.focus({ preventScroll: true }); prompts(); });
+  let heldFocus = null;
   function earned() {
-    const fresh = claim(progress); save('progress', progress);
-    if (bossOpen(progress) && !load('metBoss', false)) { save('metBoss', true); return toast('New character!', [[sprite(BOSS.id, 'happy'), `${BOSS.name} joins the cast. Find him in your profile.`]], fresh); }
-    if (fresh.length) toast(fresh.length > 1 ? 'New collectibles!' : 'New collectible!', [], fresh);
+    const fresh = claim(progress), pages = [], kindOf = (k) => (k.face ? 'Profile picture' : SLOTS.find(([s]) => s === k.slot)[1]), artOf = (k) => (k.face ? pictureArt(k.id) : icons38[k.id]); save('progress', progress);
+    if (bossOpen(progress) && !load('metBoss', false)) { save('metBoss', true); pages.push({ heading: 'New character!', name: BOSS.name, how: 'Choose him before your next battle.', arts: [copy(sprite(BOSS.id, 'happy'), HEAD)] }); }
+    const [have, all] = collected(progress);
+    if (fresh.length > 4) pages.push({ heading: 'New collectibles!', name: `${fresh.length} at once`, how: 'Find them all in your profile.', count: `${have} of ${all} collected`, arts: fresh.slice(0, 10).map(artOf) });
+    else fresh.forEach((k, i) => pages.push({ heading: 'New collectible!', name: k.name, kind: kindOf(k), how: describe(k.unlock), count: `${have - fresh.length + i + 1} of ${all} collected`, arts: [artOf(k)] }));
+    reveal.add(pages); return pages.length > 0;
   }
-  function toast(heading, rows, fresh) {
-    const h = document.createElement('b'); h.textContent = heading;
-    $('toast').replaceChildren(h, ...[...rows, ...fresh.map((k) => [icons38[k.id], k.name])].map(([img, name]) => { const s = document.createElement('span'); s.append(copy(img, img.height > 40 ? HEAD : 0), name); return s; }));
-    $('toast').hidden = false; clearTimeout(toastFor); toastFor = setTimeout(() => { $('toast').hidden = true; }, 6000 + (rows.length + fresh.length) * 1000);
-    audio.play('bank', { chain: 3 });
-  }
+  // Opens once the player is on a page, never over the falling blocks or a battle.
+  function unveil() { if (reveal.open || !reveal.queue.length || curtain.busy || splash || !app.screen || app.screen === 'pause') return; heldFocus = document.activeElement; heldFocus?.blur(); reveal.next(); prompts(); }
   function paintProfile() {
     const c = who(mine);
     for (const b of all('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === page);
-    nameplate($('myAnimal'), c); $('myBio').textContent = c.bio; tellAbility($('myAbility'), c.id); if (page !== 'me') $('myAbility').hidden = true; $('myBio').hidden = page !== 'me'; $('nameRow').hidden = page !== 'me'; $('wearing').hidden = page === 'me';
+    nameplate($('myAnimal'), c); $('myAnimal').hidden = $('model').hidden = page === 'me'; $('myPic').hidden = $('picHow').hidden = $('nameRow').hidden = page !== 'me';
+    const look = looking || PICTURES.find((p) => p.id === picture), shut = !havePic(look); portrait($('myPic'), look.id, shut); pressPics($('myPics'));
+    if (shut) { const [n, all] = toward(look.unlock, progress); $('picHow').textContent = `${look.name}. To unlock: ${describe(look.unlock)}${all > 1 ? ` (${points(Math.min(n, all))} of ${points(all)})` : ''}`; } else $('picHow').textContent = look.unlock ? `${look.name}. Unlocked: ${describe(look.unlock)}` : look.name;
+    $('picHow').classList.toggle('locked', shut); $('wearing').hidden = page === 'me';
     $('wearing').textContent = mine === BOSS.id ? 'Solid rock. Nothing fits him.' : wear.length ? `Wearing: ${wear.map((id) => ITEMS.find((k) => k.id === id).name).join(', ')}` : 'Nothing on yet.';
-    $('wearing').append(document.createElement('br'), `Collected ${progress.got.length} of ${ITEMS.length}`); $('profile').classList.toggle('items', page !== 'me');
+    $('wearing').append(document.createElement('br'), `Collected ${collected(progress).join(' of ')}`); $('profile').classList.toggle('items', page !== 'me');
     $('tabMe').hidden = page !== 'me'; $('tabItems').hidden = page === 'me';
     paintRank($('myRank'), progress.rank);
-    for (const b of $('myCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine);
     const tops = [['Story', 'runs'], ['Adventure', 'adventure']].flatMap(([name, key]) => { const list = ['easy', 'medium', 'hard'].filter((d) => best[key][d]).map((d) => `${title(d)} ${points(best[key][d])}`); return list.length ? [`Best ${name}: ${list.join(', ')}`] : []; });
     for (const [w, { name }] of Object.entries(WAYS)) { const list = ['easy', 'medium', 'hard'].filter((d) => best.blitz[`${w}|${d}`]).map((d) => `${title(d)} ${points(best.blitz[`${w}|${d}`])}`); if (list.length) tops.push(`Best Blitz, ${name}: ${list.join(', ')}`); }
     $('myBest').replaceChildren(...(tops.length ? tops : ['No best scores yet.']).flatMap((s, i) => (i ? [document.createElement('br'), s] : [s])));
     for (const b of $('slots').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
     const list = shelf(), item = list[at], locked = !!item && !owned(item.id), g = $('itemArt').getContext('2d'), empty = list.length < 2;
     g.clearRect(0, 0, 38, 38); if (item) { g.globalAlpha = locked ? 0.55 : 1; g.drawImage(icons38[item.id], 0, 0); g.globalAlpha = 1; }
-    if (locked) LOCK.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') { g.fillStyle = { k: '#1e1728', w: '#c9cfdd', y: '#ffc93d' }[k]; g.fillRect(28 + x, 27 + y, 1, 1); } }));
+    if (locked) lock(g, 28, 27);
     const [have, need] = item ? toward(item.unlock, progress) : [0, 0];
     $('itemHow').textContent = !item ? '' : locked ? `To unlock: ${describe(item.unlock)}${need > 1 ? ` (${points(Math.min(have, need))} of ${points(need)})` : ''}` : `Unlocked: ${describe(item.unlock)}`;
     $('itemHow').classList.toggle('locked', locked);
@@ -314,7 +328,7 @@ export function createApp() {
     g.clearRect(0, 0, 48, 78); g.fillStyle = c.frame[1]; g.fillRect(4, 72, 40, 6); g.fillStyle = c.frame[0]; g.fillRect(4, 71, 40, 4); g.fillStyle = '#00000030'; g.fillRect(12, 71, 24, 2);
     g.drawImage(walker(animal, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', trying()), 4, 3 - hop - bob);
   }
-  $('toProfile').onclick = () => { profileFrom = app.screen === 'modes' ? 'modes' : 'title'; page = 'me'; $('myName').value = myName(); fillCast($('myCast'), (id) => { mine = hero = id; save('hero', id); cheer = performance.now(); paintProfile(); }, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paintProfile(); show('profile'); };
+  $('toProfile').onclick = () => { profileFrom = app.screen === 'modes' ? 'modes' : 'title'; page = 'me'; $('myName').value = myName(); looking = null; fillPics($('myPics'), PICTURES.filter((p) => !p.secret || havePic(p)), paintProfile); paintProfile(); show('profile'); };
   $('myName').onchange = () => { const n = $('myName').value.trim(); save('name', n); $('myName').value = myName(); };
 
   function copy(src, skip = 0) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height - skip; c.getContext('2d').drawImage(src, 0, -skip); return c; } // skip: rows left off the top
@@ -364,7 +378,6 @@ export function createApp() {
     s.title = s.ariaLabel = `${perkName(l.id, t)}: ${perkText(l.id, t)}`; s.role = 'img'; s.append(copy(perkArt[l.id]), n); if (l.id === 'death' && run.cheated) { s.className = 'spent'; s.title = s.ariaLabel = 'Cheat Death: used'; } if (l.id === 'bond') { n.style.background = PALETTE[run.bond].base; s.title += ` (${COLORS[run.bond]})`; } return s;
   });
   function pickPerk() {
-    $('toast').hidden = true;
     app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
     $('perkNote').textContent = `Round ${run.round} won, ${ROUNDS - run.round} to go. A perk lasts for the whole run.`;
     $('perkCards').className = '';
@@ -407,7 +420,6 @@ export function createApp() {
 
   // ---- playing against the CPU -------------------------------------------
   function startBattle(b, heading) {
-    $('toast').hidden = true;
     current = { ...b, heading };
     const names = [who(hero).name, who(b.rival).name];
     view.setStage([hero, b.rival], b.rival, [wear, []]);
@@ -491,7 +503,7 @@ export function createApp() {
     $('lobbies').replaceChildren(...list.map((l) => {
       const b = document.createElement('button'), s = document.createElement('span');
       s.textContent = `${l.name}, ${who(l.char).name}`; b.type = 'button';
-      b.append(copy(sprite(who(l.char).id, 'normal'), HEAD), s, 'Join'); b.onclick = () => online?.join(l.code, hero, wear);
+      b.append(copy(l.pic ? pictureArt(cleanPicture(l.pic)) : sprite(who(l.char).id, 'normal'), l.pic ? 0 : HEAD), s, 'Join'); b.onclick = () => online?.join(l.code, hero, wear);
       return b;
     }));
   }
@@ -506,7 +518,7 @@ export function createApp() {
     connect(`ws://localhost:${r.port}`);
   };
   $('byCode').onsubmit = (e) => { e.preventDefault(); const c = $('code').value.trim(); if (c) online?.join(c, hero, wear); };
-  $('open').onclick = () => { wait('Your lobby is open'); online?.openLobby(hero, wear); };
+  $('open').onclick = () => { wait('Your lobby is open'); online?.openLobby(hero, wear, picture); };
   $('quick').onclick = () => { wait('Finding a match'); $('waitText').textContent = 'Looking for a player near your rating'; online?.queue(hero, wear); };
   function wait(t) { $('waitTitle').textContent = t; $('bigCode').textContent = ''; $('waitText').textContent = ''; show('waiting'); }
   function stopWaiting() { online?.leave(); lobby(); }
@@ -588,7 +600,7 @@ export function createApp() {
   // The stars land, then the rank counts up, then anything unlocked is announced.
   $('backMenu').onclick = () => { toTitle(); show('modes'); };
   let award = null, news = false;
-  function tell() { if (news) { news = false; earned(); } }
+  function tell() { if (!news) return false; news = false; return earned(); }
   function paintAward(now) {
     const t = (now - shownAt) / 1000, { got, rank } = award;
     paintStars($('starShow').getContext('2d'), got, t, view.calm);
@@ -735,6 +747,7 @@ export function createApp() {
   }
   addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true);
   addEventListener('keydown', () => using('keys'), true);
+  addEventListener('keydown', (e) => { if (!reveal.open) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) reveal.press(); }, true); // nothing else hears it
   function startTutorial() {
     coach = hero === 'dozer' ? 'pip' : 'dozer'; kind = 'tutorial'; lesson = new Lesson((who(hero).ability || who('jinx').ability)); shownStep = -1;
     view.setStage([hero, coach], coach, [wear, []]);
@@ -798,13 +811,13 @@ export function createApp() {
     const tip = box.querySelector('.tip'), say = (e) => { const b = e.target.closest('button'); if (b) { tip.textContent = b.dataset.tip || ''; tip.style.setProperty('--at', `${b.offsetTop - 2}px`); } };
     box.addEventListener('focusin', say); box.addEventListener('pointerover', say);
   }
-  // The very first time, ask who is playing. Name and character go to the profile, where they can be changed.
-  $('start').onclick = () => (load('hero', null) && load('name', '') ? show('modes') : welcome());
+  // The very first time, ask who is playing. Name and picture go to the profile, where they can be changed.
+  $('start').onclick = () => (load('name', '') ? show('modes') : welcome());
   function welcome() {
-    const cast = bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE, ids = cast.map((c) => c.id), pick = (id) => { mine = hero = id; cheer = performance.now(); intro.to(ids.indexOf(id)); paint(); }, paint = () => { $('newDemo').hidden = !abilityOf(mine); $('newDemo').style.setProperty('--e', who(mine).theme.frame[1]); $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; tellAbility($('newAbility'), mine); for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
-    intro.open(ids, mine, []); fillCast($('newCast'), pick, cast); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
+    const paint = () => { portrait($('newPic'), (looking || PICTURES.find((p) => p.id === picture)).id); pressPics($('newPics')); };
+    looking = null; fillPics($('newPics'), PICTURES.filter((p) => !p.unlock), paint); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
   }
-  $('ready').onclick = () => { save('hero', mine); save('name', $('newName').value.trim() || myName()); show('modes'); };
+  $('ready').onclick = () => { save('picture', picture); save('name', $('newName').value.trim() || myName()); show('modes'); };
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
   for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: versusCpu, player: () => chooseHero(() => show('quickMenu'), () => { kind = 'player'; lobby(); }) })[b.dataset.mode]();
@@ -889,6 +902,7 @@ export function createApp() {
     if (app.mode === 'tutorial' && device === 'pad') holdToQuit(input.menuWas >> 1 & 1);
     if (!fresh && !move) return;
     audio.unlock();
+    if (reveal.open) return hit(0) || hit(1) || hit(input.pad.SWAP) ? reveal.press() : undefined;
     if (listening) {
       if (!fresh) return;
       const { action, slot } = listening; listening = null;
@@ -963,11 +977,10 @@ export function createApp() {
     else if (app.screen === 'pick') { const { x, y, width: w, height: h } = $('pickStage').getBoundingClientRect(); picker.draw({ x, y, w, h }); if (!$('pickDemo').hidden) picker.demo($('pickDemo')); }
     else art.home(hero);
     if (app.screen === 'profile') drawModel(now);
-    if (app.screen === 'welcome') { drawModel(now, 'newModel'); if (!$('newDemo').hidden) intro.demo($('newDemo')); }
     if (app.screen === 'result' && award) paintAward(now);
     if (app.screen === 'runEnd') { if ($('runHero').dataset.won && now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
     if (app.screen === 'ending') paintEnding($('endArt').getContext('2d'), hero, view.calm ? 0 : (now - shownAt) / 1000, wear);
-    curtain.frame(now);
+    unveil(); reveal.frame(); curtain.frame(now);
     if (!splash) audio.update();
     if (overAt && now - overAt > (view.calm ? 1500 : ENDING) && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { if (curtain.calm) { overAt = 0; result(); } else if (!curtain.busy) swapTo(() => { overAt = 0; result(); }); }
   }

@@ -32,7 +32,7 @@ test('page lobby: nobody joins by themselves; a friend joins by code and both ga
   await until(() => b.lists.at(-1)?.length);
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal(a.starts.length, 0, 'an open lobby waits');
-  assert.deepEqual(b.lists.at(-1), [{ code: a.code, name: 'Ann', char: 'jinx' }]);
+  assert.deepEqual(b.lists.at(-1), [{ code: a.code, name: 'Ann', char: 'jinx', pic: 'pic-jinx' }]);
   b.c.join('zzzz', 'pip'); assert.equal(b.errors.length, 1);
   b.c.join(a.code.toLowerCase(), 'pip', ['shades', 'bogus']);
   await until(() => a.starts.length && b.starts.length);

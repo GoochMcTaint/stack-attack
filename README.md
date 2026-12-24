@@ -209,3 +209,6 @@ difficulty, without a loss, or with several characters), a chain, a combo, a sco
 fast win, a comeback, or the tutorial. The choices are listed
 at the top of `items.js`, and the text players see is written from them. Progress is counted in `src/shared/unlocks.js` and
 kept on the player's device; an item once earned stays earned.
+
+Profile pictures are in `src/shared/pictures.js` (what earns them) and `src/client/pictures.js` (the drawing). They count as
+collectibles. `src/client/reveal.js` is what plays when something is earned.

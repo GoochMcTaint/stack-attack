@@ -213,6 +213,7 @@ export class Audio {
       case 'collapse': // the losing stack: one great blow, then blocks tumbling for as long as they fall
         this.body(130, 24, 1.1, 0.3 * v, { wet: 0.5 }); this.air(3200, 80, 1.3, 0.26 * v, { type: 'lowpass', wet: 0.7 }); this.air(4000, 300, 0.9, 0.06 * v, { at: 0.15, wet: 0.8 });
         for (let i = 0; i < 22; i++) this.wood(470 - i * 14 + (i * 53) % 90, 0.075 * v * (1 - i / 30), { at: 0.2 + i * 0.075 + ((i * 7) % 5) * 0.012, pan: ((i * 5) % 9) / 4.5 - 0.9 }); return;
+      case 'unlock': this.body(120, 34, 0.6, 0.24 * v, { wet: 0.3 }); this.air(600, 9000, 0.7, 0.1 * v, { q: 1.2, rise: 0.05, wet: 0.7 }); [67, 72, 76, 79, 84, 88, 91].forEach((n, i) => this.mallet(hz(n), 0.085 * v, i > 4 ? 1.1 : 0.4, { at: 0.04 + i * 0.06, pan: (i % 3 - 1) * 0.35 })); [60, 67, 76].forEach((n) => this.tone(hz(n), { at: 0.46, len: 0.8, vol: 0.05 * v, type: 'triangle' })); return;
       case 'slam': this.body(170, 32, 0.45, 0.26 * v, { wet: 0.4 }); return this.air(1500, 160, 0.3, 0.2 * v, { type: 'lowpass', wet: 0.5 });
       case 'lose': [67, 66, 65, 64, 60].forEach((n, i) => { const at = i * 0.17; this.mallet(hz(n), 0.08 * v, i === 4 ? 1.1 : 0.3, { at }); this.tone(hz(n), { at, len: i === 4 ? 0.8 : 0.2, vol: 0.07 * v, type: 'triangle', to: i === 4 ? hz(48) : hz(n) }); }); return;
     }
