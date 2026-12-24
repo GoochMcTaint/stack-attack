@@ -66,10 +66,13 @@ export const LOW_ROW_TICKS = 40;
 
 // What Adventure perks can change, on one board. These are the plain rules; see src/shared/perks.js.
 // bombW, bombH: how far a blast reaches from its middle.  links: extra links when scoring a chain.
-// ward: stones blocked.  heavy: extra attack points.  rise, score, stop, hex: percent.
-// luck: 1 or 2 for more power-ups.  encore: percent chance to keep one.  wind: times a loss is survived.
-export const MODS = { bombW: 1, bombH: 1, links: 0, ward: 0, heavy: 0, rise: 100, score: 100, luck: 0, encore: 0, ballTicks: 300, ballBlocks: 10, stop: 100, hex: 100, wind: 0 };
-export const WIND_ROWS = 20; // what is left of the stack after a second wind
+// ward: stones blocked.  heavy: extra attack points.  double: attacks count twice.  rise, score: percent.
+// luck: 1 or 2 for more power-ups.  encore: percent chance to keep one.  eater: stone blocks broken for a free one.
+// bond: a color; every bondEvery-th match with it adds BOND_STONE attack points.  stand: extra attack points in danger.
+// patience: ticks without raising for each extra attack point on the next chain.
+export const MODS = { bombW: 1, bombH: 1, links: 0, ward: 0, heavy: 0, double: false, rise: 100, score: 100, luck: 0, encore: 0, ballTicks: 300, ballBlocks: 10, eater: 0, bond: -1, bondEvery: 0, stand: 0, patience: 0 };
+export const BOND_STONE = 3;
+export const PATIENCE_MAX = 8; // most points it can store
 
 export const DAS_DELAY = 10; // hold time before a direction repeats
 export const DAS_REPEAT = 2;

@@ -36,10 +36,19 @@ const PERK = {
   luck: (p, x, y) => { p.part(tube(0.8, [x + 7, y + 8], [x + 10, y + 14]), GREEN); for (const [a, b] of [[4, 4], [10, 4], [4, 9], [10, 9]]) p.part(oval(x + a, y + b, 3, 2.8), GREEN); p.part(rect(x + 6, y + 6, 3, 2), ['#9be07a'], { outline: null }); },
   encore: (p, x, y) => { p.part(cut(oval(x + 7, y + 8, 6.6, 6.6), join(oval(x + 7, y + 8, 3.4, 3.4), poly([x + 7, y + 7], [x + 15, y + 1], [x + 16, y + 8]))), ['#a04de8', '#6a24a8', '#d3a0ff']); p.part(poly([x + 8, y - 1], [x + 14, y + 3], [x + 8, y + 7]), ['#a04de8', '#6a24a8', '#d3a0ff']); },
   pinball: (p, x, y) => { p.part(oval(x + 8, y + 5, 5, 5), GRAY); p.stamp(x + 5, y + 2, ['.ww', 'ww.', 'w..'], { w: '#ffffff' }); p.part(tube(1.4, [x + 1, y + 10], [x + 7, y + 13]), RED); p.part(tube(1.4, [x + 14, y + 10], [x + 9, y + 13]), RED); },
-  breath: (p, x, y) => { for (const [b, w] of [[2, 10], [7, 13], [12, 8]]) { p.part(rect(x, y + b, w, 2), BLUE); p.part(cut(oval(x + w, y + b - 1.5, 2.5, 2.5), rect(x, y + b - 2, w, 2)), BLUE); } },
-  hex: (p, x, y) => { p.part(rect(x + 2, y, 11, 2), GOLD); p.part(rect(x + 2, y + 13, 11, 2), GOLD); p.part(poly([x + 3, y + 2], [x + 11, y + 2], [x + 8, y + 7], [x + 11, y + 12], [x + 3, y + 12], [x + 6, y + 7]), ['#e9f4ff', '#b8cfe6', '#ffffff']); p.part(join(poly([x + 5, y + 4], [x + 9, y + 4], [x + 7, y + 7]), rect(x + 4, y + 10, 7, 3)), ['#a04de8'], { outline: null }); },
-  wind: (p, x, y) => { p.part(join(oval(x + 4, y + 4.5, 3.8, 3.8), oval(x + 10, y + 4.5, 3.8, 3.8), poly([x + 1, y + 6], [x + 13, y + 6], [x + 7, y + 14])), RED); p.part(join(rect(x + 6, y + 4, 3, 7), rect(x + 4, y + 6, 7, 3)), ['#fffdf6'], { outline: null }); },
+  bond: (p, x, y) => { for (const [a, b, c] of [[0, 1, ['#e5473f', '#9c1f22', '#ff9a8a']], [8, 1, ['#f7c62e', '#b0700f', '#fff0a0']], [0, 9, ['#2f86e8', '#1c4f9c', '#8fc8ff']], [8, 9, ['#45b04a', '#23702c', '#a0ea90']]]) p.part(rect(x + a, y + b, 6, 6), c); p.part(poly([x + 7, y + 3], [x + 11, y + 8], [x + 7, y + 13], [x + 3, y + 8]), ['#fffdf6']); p.stamp(x + 5, y + 6, ['r.r.r', 'rrrrr', '.rrr.', '..r..'], { r: '#e0452e' }); },
+  eater: (p, x, y) => { p.part(cut(oval(x + 6, y + 7, 6.6, 6.6), poly([x + 6, y + 7], [x + 15, y + 1], [x + 15, y + 13])), GREEN); p.set(x + 6, y + 3, INK); p.set(x + 7, y + 3, INK); p.set(x + 6, y + 4, INK); p.set(x + 7, y + 4, INK); p.part(rect(x + 11, y + 5, 4, 4), GRAY); },
+  stand: (p, x, y) => { p.part(rect(x, y + 1, 15, 2), RED); for (const [a, h] of [[1, 6], [6, 9], [11, 5]]) p.part(rect(x + a, y + 14 - h, 3, h), GOLD); p.part(tube(0.7, [x + 4, y + 8], [x + 7, y + 4], [x + 10, y + 8]), ['#fffdf6'], { shade: false }); },
+  patience: (p, x, y) => { p.part(rect(x + 2, y, 11, 2), GOLD); p.part(rect(x + 2, y + 13, 11, 2), GOLD); p.part(poly([x + 3, y + 2], [x + 11, y + 2], [x + 8, y + 7], [x + 11, y + 12], [x + 3, y + 12], [x + 6, y + 7]), ['#e9f4ff', '#b8cfe6', '#ffffff']); p.part(join(poly([x + 5, y + 4], [x + 9, y + 4], [x + 7, y + 7]), rect(x + 4, y + 10, 7, 3)), ['#a04de8'], { outline: null }); },
+  glass: (p, x, y) => { p.part(tube(3, [x + 4, y + 9], [x + 11, y + 4]), ['#8fd8f0', '#4a98bd', '#e4faff']); p.part(oval(x + 12, y + 3, 1.6, 2), ['#2a4a66'], flat); p.part(tube(0.4, [x + 6, y + 6], [x + 7, y + 8], [x + 9, y + 8]), ['#ffffff'], flat); p.part(oval(x + 4, y + 12, 2.6, 2.6), ['#c98a4a', '#8a5526', '#edbd82']); },
 };
+const STAR = ['.....k.....', '....kyk....', '....kyk....', 'kkkkyyykkkk', 'kywyyyyyyok', '.kywyyyyok.', '..kyyyyok..', '..kyyyyok..', '.kyyokyyok.', '.kyok.kyok.', '.kkk...kkk.'];
+// got: a bright star, or the empty place for one.
+export function pixelStar(got = true) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), key = got ? { k: INK, y: '#ffc93d', o: '#e08a1c', w: '#fff6c8' } : { k: '#6b6488', y: '#3b3550', o: '#3b3550', w: '#3b3550' };
+  c.width = c.height = 11; STAR.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') { g.fillStyle = key[k]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+}
 export const pixelPower = (kind) => tile(DRAW[kind]);
 export const pixelPerk = (id) => tile(PERK[id]);
 function tile(draw) {

@@ -36,7 +36,7 @@ Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewh
 | `src/themes/` | Everything that belongs to a theme: cast, sprites and backgrounds (see Themes below) |
 | `src/shared/lessons.js` | The tutorial: every line, board and goal, in order |
 | `src/shared/campaign.js` | Story: order of battles and difficulty curve |
-| `src/shared/adventure.js` | Adventure: 8 random rounds, lives and difficulty curve |
+| `src/shared/adventure.js` | Adventure: 8 random rounds, stars, prices and difficulty curve |
 | `src/shared/perks.js` | Adventure perks: every line, tier and effect |
 | `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
 | `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
@@ -92,10 +92,14 @@ CPU wins are kept for each difficulty on the player's device.
 **Story** is a fixed climb: your seven rivals, then Mossgrin, with a victory scene for each character
 (`endings.js` in the theme folder). Lose as often as you like.
 
-**Adventure** is 8 rounds against random rivals with three lives. Every win offers three perks to choose from; Mossgrin
-can turn up from round 6. Giving up a round costs a life. Runs, and the perks on offer, are saved.
+**Adventure** is 8 rounds against random rivals. Every win offers three perks to choose from; Mossgrin can turn up from
+round 6. Runs, and the perks on offer, are saved.
 
-There are 30 perks in 12 lines of two or three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
+Score is money here. A win earns one to three stars (`GOALS` in `src/shared/adventure.js`, higher every round), and stars
+buy new choices, a second perk, or another try after a loss. Each try costs one star more than the last, and a loss you
+cannot pay for ends the run. Giving up a round counts as losing it.
+
+There are 30 perks in 14 lines of one to three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
 the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board
 reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
 player only and are never used online.

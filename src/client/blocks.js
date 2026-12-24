@@ -28,7 +28,7 @@ const drawGray = (c, mood) => art(TILE, TILE, (r) => {
   tile(r, TILE, TILE, GRAY.base, GRAY.dark, GRAY.light);
   stamp(r, 1, 2, face(c, mood), Object.fromEntries(Object.entries(FACES[c].key).map(([k, v]) => [k, toGray(v)])));
 });
-const drawBlock = (c, mood) => art(TILE, TILE, (r) => {
+export const drawBlock = (c, mood) => art(TILE, TILE, (r) => {
   const p = PALETTE[c];
   if (mood === 'happy') tile(r, TILE, TILE, p.light, p.base, '#fffbe8'); else tile(r, TILE, TILE, p.base, p.dark, p.light);
   stamp(r, 1, 2, face(c, mood), FACES[c].key);

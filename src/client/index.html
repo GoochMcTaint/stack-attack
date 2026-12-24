@@ -32,7 +32,7 @@
 
     <section id="modes" class="bare tips">
       <button id="story" class="big" data-tip="Beat all seven rivals, then the boss. Each character has their own ending.">Story</button>
-      <button id="adventure" class="big" data-tip="8 random rivals and 3 lives. Pick a perk after every win.">Adventure</button>
+      <button id="adventure" class="big" data-tip="8 random rivals. High scores earn stars, and stars buy perks.">Adventure</button>
       <button id="quickPlay" class="big" data-tip="One battle, against the computer or a friend.">Quick Play</button>
       <button id="toPowers" class="big sun" data-tip="See what every power-up does.">Powers</button>
       <button class="big plain" data-back>Back</button>
@@ -98,7 +98,8 @@
     <section id="ladder">
       <div id="meet"><h2 id="ladderText"></h2><p id="rivalName"></p><p id="rivalBio"></p></div>
       <div id="runPerks" class="perks"></div>
-      <div id="run"><b id="runScore"></b><span id="runLives"></span><span id="runBest"></span></div>
+      <p id="runGoals"></p>
+      <div id="run"><b id="runScore"></b><span id="runStars"></span><span id="runBest"></span></div>
       <div id="ladderButtons"><button id="fight" class="big">Fight</button><button class="big plain" id="leaveLadder">Save and quit</button></div>
     </section>
 
@@ -106,6 +107,7 @@
       <h2>Choose a perk</h2>
       <p id="perkNote"></p>
       <div id="perkCards" role="group" aria-label="Perks"></div>
+      <div id="perkShop" class="row two"><button id="reroll" class="plain"></button><button id="second" class="plain"></button></div>
     </section>
 
     <section id="runEnd" class="wide">

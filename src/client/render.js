@@ -133,7 +133,7 @@ export class Renderer {
         if (e.type === 'stuck') { this.tug[i] = 16; this.tugY[i] = e.y; }
         if (e.type === 'free') this.fx[i].push({ kind: 'snip', x: e.x, y: e.y, born, t: 0, life: 40 });
         if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, w: e.w, h: e.h, born, t: 0 }; this.shout[i] = 40; }
-        if (e.type === 'perk') { this.fx[i].push({ kind: 'card', text: { ward: 'Blocked', encore: 'Encore', wind: 'Second Wind' }[e.id], wide: true, color: '#7a3fd0', x: 3.5, y: 13, born, t: 0, life: 75 }); this.shout[i] = 50; if (e.id === 'wind') this.shake[i] = this.calm ? 0 : 20; }
+        if (e.type === 'perk') { this.fx[i].push({ kind: 'card', text: { ward: 'Blocked', encore: 'Encore', eater: 'Stone Eater', bond: 'Bond', patience: `Patience +${e.n}` }[e.id], wide: true, color: '#7a3fd0', x: 3.5, y: 13, born, t: 0, life: 75 }); this.shout[i] = 50; }
         if (e.type === 'push') this.orbs.push({ from: i, ...(this.lastClear?.[i] || { x: 4, y: 6 }), size: 10 + e.rows * 8, rows: e.rows, t: 0 });
         if (e.type === 'shoved') { // the ground heaves
           this.banner[i] = { shove: e.rows, t: 0, life: 46 }; this.shake[i] = this.calm ? 0 : 18 + e.rows * 6;

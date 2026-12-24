@@ -24,8 +24,8 @@ export class Match {
     if (fromB) a.receive(fromB.w, fromB.h);
     if (a.pushOut) b.shove(a.pushOut);
     if (b.pushOut) a.shove(b.pushOut);
-    if (a.launch !== null) b.hitWith(a.launch, a.mods.hex);
-    if (b.launch !== null) a.hitWith(b.launch, b.mods.hex);
+    if (a.launch !== null) b.hitWith(a.launch);
+    if (b.launch !== null) a.hitWith(b.launch);
     if (a.dead || b.dead) this.winner = a.dead && b.dead ? 'draw' : a.dead ? 1 : 0;
   }
 

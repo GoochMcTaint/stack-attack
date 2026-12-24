@@ -16,7 +16,8 @@ export const IDLE = 0, SWAP = 1, FALL = 2, CLEAR = 3, HOVER = 4;
 export class Board {
   constructor(seed, level = 0) {
     this.baseLevel = level; // speed level the match starts at
-    this.mods = { ...C.MODS }; this.wards = 0; this.winds = 0;
+    this.mods = { ...C.MODS }; this.wards = 0; // perks, see MODS
+    this.extra = 0; this.bonded = 0; this.waited = 0; this.eaten = 0; // attack points from bonded matches, how many so far, ticks since raising, stone broken
     this.boost = 0; // extra attack points per combo or chain, for campaign rivals
     this.rng = new Rng(seed);
     this.garbageRng = new Rng(seed ^ 0x5bd1e995);
@@ -63,7 +64,7 @@ export class Board {
 
   setMods(mods) {
     Object.assign(this.mods, mods);
-    this.wards = this.mods.ward; this.winds = this.mods.wind;
+    this.wards = this.mods.ward;
     if (this.mods.luck > 1) this.held = this.powerRng.int(C.POWERS.length);
   }
 
@@ -127,7 +128,7 @@ export class Board {
   step(bits) {
     this.events = [];
     if (this.dead) return null;
-    this.tick++;
+    this.tick++; this.waited++;
     this.launch = null; this.pushOut = 0;
     this.takeHits();
     this.input(bits & C.BTN_MASK);
@@ -207,12 +208,16 @@ export class Board {
     else { this.launch = kind; this.events.push({ type: 'launch', kind }); }
     this.stats.used++;
     if (this.mods.encore && this.powerRng.int(100) < this.mods.encore) { this.events.push({ type: 'perk', id: 'encore' }); return; }
-    this.held = null;
+    this.held = null; this.feed();
+  }
+  // Stone Eater: enough broken stone turns into a power-up, once there is room for it.
+  feed() {
+    if (!this.mods.eater || this.eaten < this.mods.eater || this.held !== null) return;
+    this.eaten = 0; this.held = this.powerRng.int(C.POWERS.length); this.events.push({ type: 'perk', id: 'eater' });
   }
 
   // A rival's power-up takes effect after its flight.
-  // hex: how long it lasts, in percent.
-  hitWith(kind, hex = 100) { this.hits.push({ kind, hex, at: this.tick + C.POWER_FLIGHT_TICKS }); }
+  hitWith(kind) { this.hits.push({ kind, at: this.tick + C.POWER_FLIGHT_TICKS }); }
   shove(rows) { this.shoves.push({ rows, at: this.tick + C.PUSH_DELAY_TICKS }); }
   takeHits() {
     while (this.shoves.length && this.tick >= this.shoves[0].at) {
@@ -221,13 +226,13 @@ export class Board {
       this.events.push({ type: 'shoved', rows });
     }
     while (this.hits.length && this.tick >= this.hits[0].at) {
-      const { kind, hex } = this.hits[0], long = (n) => Math.round(n * hex / 100), name = C.POWERS[kind];
+      const { kind } = this.hits[0], name = C.POWERS[kind];
       if (name === 'vine' && !this.growVine()) break; // no resting row to grab yet: wait for one
       this.hits.shift();
-      if (name === 'freeze') this.freeze = long(C.FREEZE_TICKS);
-      if (name === 'surge') { this.surge = long(C.SURGE_TICKS); this.stop = 0; }
+      if (name === 'freeze') this.freeze = C.FREEZE_TICKS;
+      if (name === 'surge') { this.surge = C.SURGE_TICKS; this.stop = 0; }
       if (name === 'scramble') this.scramble();
-      if (name === 'colorblind') this.gray = long(C.COLORBLIND_TICKS);
+      if (name === 'colorblind') this.gray = C.COLORBLIND_TICKS;
       this.events.push({ type: 'hit', kind });
     }
   }
@@ -472,10 +477,11 @@ export class Board {
         if (kept) this.held = p.kind;
         this.events.push({ type: 'collect', ...p, kept });
       }
-      const hold = Math.max(C.comboStop(hit.size), link ? C.chainStop(this.chain) : 0) * (this.danger ? C.DANGER_STOP : 1) * this.mods.stop / 100;
-      this.stop = Math.max(this.stop, Math.round(hold));
+      const hold = Math.max(C.comboStop(hit.size), link ? C.chainStop(this.chain) : 0) * (this.danger ? C.DANGER_STOP : 1);
+      this.stop = Math.max(this.stop, hold);
       const rows = C.comboPush(hit.size) + (link ? C.chainPush(this.chain) : 0);
       this.push = Math.min(C.PUSH_MAX, this.push + rows);
+      if (cells.some((k) => k.c === this.mods.bond)) { this.bonded++; if (this.bonded % this.mods.bondEvery === 0) { this.extra += C.BOND_STONE; this.events.push({ type: 'perk', id: 'bond' }); } }
       this.points += C.comboPoints(hit.size) + (link ? C.CHAIN_POINTS : 0);
       const score = Math.round(C.matchScore(hit.size, link ? this.chain + this.mods.links : 1) * this.mods.score / 100);
       this.stats.score += score;
@@ -516,6 +522,7 @@ export class Board {
         p.at.push((total - i) * gap);
       }
     }
+    this.eaten += group.reduce((n, p) => n + p.w * p.h, 0); this.feed();
     this.events.push({ type: 'break', count: group.length });
   }
 
@@ -524,11 +531,22 @@ export class Board {
     return false;
   }
 
+  // Attack points for the chain that just ended, perks included.
+  power() {
+    const { heavy, stand, patience, double } = this.mods;
+    let n = this.points && this.points + this.boost + heavy + (this.danger ? stand : 0);
+    if (patience && this.chain > 1) {
+      const saved = Math.min(C.PATIENCE_MAX, Math.floor(this.waited / patience)); this.waited = 0;
+      if (saved) { n += saved; this.events.push({ type: 'perk', id: 'patience', n: saved }); }
+    }
+    return (n + this.extra) * (double ? 2 : 1);
+  }
+
   finishChain() {
     if (!this.chain) return null;
     for (const row of this.grid) for (const k of row) if (k && (k.s === CLEAR || k.ch)) return null;
-    const attack = shapeGarbage(this.points && this.points + this.boost + this.mods.heavy);
-    this.chain = 0; this.points = 0;
+    const attack = shapeGarbage(this.power());
+    this.chain = 0; this.points = 0; this.extra = 0;
     if (this.push) { this.pushOut = this.push; this.push = 0; this.events.push({ type: 'push', rows: this.pushOut }); }
     if (attack) { this.stats.sent += attack.w * attack.h; this.events.push({ type: 'attack', ...attack }); }
     return attack;
@@ -553,7 +571,7 @@ export class Board {
     if (this.riseAcc < C.RISE_UNITS) return;
     this.riseAcc = 0;
     if (forced) this.pushing--;
-    if (this.raising) this.events.push({ type: 'raise' });
+    if (this.raising) { this.events.push({ type: 'raise' }); this.waited = 0; }
     this.raising = manual;
     this.grid.pop();
     this.grid.unshift(this.nextRow.map((c) => this.block(c)));
@@ -585,16 +603,7 @@ export class Board {
     for (let y = ROWS; y < H; y++) if (this.grid[y].some(Boolean)) return this.die();
   }
 
-  die() { if (this.winds > 0) this.secondWind(); else this.lose(); }
-  // The top of the stack is swept away, stone and all.
-  secondWind() {
-    this.winds--; this.topTimer = 0; this.pushing = 0; this.shoves = []; this.incoming = []; this.push = 0;
-    for (const p of [...this.pieces]) if (p.y + p.h > C.WIND_ROWS) { for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) this.grid[y][x] = null; this.pieces.splice(this.pieces.indexOf(p), 1); }
-    for (let y = C.WIND_ROWS; y < H; y++) for (let x = 0; x < COLS; x++) { if (this.grid[y][x]) this.events.push({ type: 'pop', x, y, c: this.grid[y][x].c, i: 0, chain: 1, bomb: true }); this.grid[y][x] = null; }
-    this.stop = Math.max(this.stop, 60);
-    this.events.push({ type: 'perk', id: 'wind' });
-  }
-  lose() { this.dead = true; this.events.push({ type: 'dead' }); }
+  die() { this.dead = true; this.events.push({ type: 'dead' }); }
 
   hash(h) {
     const add = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };
@@ -605,7 +614,7 @@ export class Board {
     }
     for (const v of [this.cursor.x, this.cursor.y, this.cursor.vertical, this.riseAcc, this.topTimer,
       this.stop, this.raising, this.chain, this.points, this.rng.s, this.garbageRng.s, this.incoming.length, this.dead, this.repeat,
-      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn, this.gray, this.wards, this.winds]) add(v);
+      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn, this.gray]) add(v);
     if (this.ball) for (const v of Object.values(this.ball)) add(v);
     return h;
   }

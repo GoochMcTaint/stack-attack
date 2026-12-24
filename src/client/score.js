@@ -5,14 +5,17 @@
 import { COLS, POWER_BASE, RISE_UNITS, matchScore, chainMult } from '../core/config.js';
 import { PALETTE } from './blocks.js';
 import { FONT } from './render.js';
+import { pixelStar } from './icons.js';
 
 export const BAR = 26; // height it adds above the board
 const FLIGHT = 30; // ticks from block to bar
 const INK = '#1e1728';
 
 export class ScoreBars {
-  constructor(view) { this.view = view; this.tally = { n: 0, chain: 0, step: 0 }; this.reset(); }
-  reset() {
+  constructor(view) { this.view = view; this.tally = { n: 0, chain: 0, step: 0 }; this.stars = null; this.reset(); }
+  // goals: in Adventure, the points for your second and third star. reset() leaves them off.
+  reset(goals = null) {
+    this.goals = goals; this.got = 1;
     this.sides = [0, 1].map(() => ({ shown: 0, rolled: 0, groups: [], sparks: [], bump: 0, hot: 0, hand: null, step: 0 }));
     this.tally.n = this.tally.chain = 0;
   }
@@ -35,6 +38,7 @@ export class ScoreBars {
           else q.sparks.push({ x: e.x, y: e.y + b.riseAcc / RISE_UNITS, c: e.c, part, chain: 0, t: start, bend: ((e.x * 7 + e.y * 3) % 5) / 5 });
         }
       }
+      if (mine && this.goals) this.starred(b, i);
       q.groups = q.groups.filter((m) => m.left > 0);
       q.sparks = q.sparks.filter((k) => {
         if (++k.t < FLIGHT) return true;
@@ -52,6 +56,13 @@ export class ScoreBars {
       // Whatever happens on the way, the number always ends up right.
       if ((!q.sparks.length && !q.groups.length) || match.winner !== null) { q.shown = b.stats.score; if (match.winner !== null) { q.rolled = q.shown; q.sparks = []; q.groups = []; q.hand = null; } }
     });
+  }
+
+  // One more star: a card over your board, and the chord a chain gets.
+  starred(b, i) {
+    const n = 1 + this.goals.filter((g) => b.stats.score >= g).length;
+    if (n <= this.got) return;
+    this.got = n; this.view.fx[i].push({ kind: 'card', text: `${n} stars`, wide: true, color: '#c98a10', x: 3.5, y: 15, born: b.rowsRisen, t: 0, life: 80 }); this.tally.chain = Math.max(this.tally.chain, n + 1);
   }
 
   draw(match, info) {
@@ -76,7 +87,14 @@ export class ScoreBars {
         g.font = `${z * 1.2}px ${FONT}`; const a = g.measureText(n.base).width + (small ? 6 : 12), c = g.measureText('x' + n.mult).width + (small ? 6 : 12);
         rect(x + u * 2, y + u + 1 - pop, a, h - u * 2 - 2, '#2f86e8'); v.label(String(n.base), x + u * 2 + a / 2, mid - pop, z, '#ffffff', 'center', null);
         if (n.chain > 1) { rect(x + u * 2 + a + 2, y + u + 1 + slam, c, h - u * 2 - 2, '#e5473f'); v.label('x' + n.mult, x + u * 2 + a + 2 + c / 2, mid + slam, z, '#ffffff', 'center', null); }
+      } else if (this.goals && i === info.side) {
+        this.stars ||= [pixelStar(false), pixelStar(true)]; const d = Math.max(1, Math.round((small ? 12 : 16) * dpr / 11)) * 11 / dpr;
+        g.imageSmoothingEnabled = false; for (let k = 0; k < 3; k++) g.drawImage(this.stars[+(k < this.got)], snap(x + u * 2 + k * (d + 1)), snap(mid - d / 2 - 1), d, d); g.imageSmoothingEnabled = true;
       } else v.label('Score', x + u * 3, mid, z, '#b9aede', 'left', null);
+      if (this.goals && i === info.side) { // how far to the next star
+        const [lo, hi] = [[0, this.goals[0]], this.goals][this.got - 1] || [0, 1], f = this.got > 2 ? 1 : Math.max(0, Math.min(1, (q.rolled - lo) / (hi - lo)));
+        rect(x + u, y + h - u * 2, w - u * 2, u, '#15101f'); rect(x + u, y + h - u * 2, (w - u * 2) * f, u, this.got > 2 ? '#ffe788' : '#ffc93d');
+      }
       // right: the score
       const text = q.rolled.toLocaleString('en-US'), grow = v.calm ? 1 : 1 + q.bump * 0.018;
       g.save(); g.translate(x + w - u * 3, mid); g.scale(grow, grow); v.label(text, 0, 0, small ? 15 : 19, q.hot > 0 ? '#ffe14a' : q.bump ? '#fffbe8' : '#ffe788', 'right', small ? null : INK); g.restore();
