@@ -648,7 +648,7 @@ export class Renderer {
     const mood = lost ? 'sad' : b.nap ? 'blink' : won || shout || toss > 6 ? 'happy' : hit > 8 || b.freeze || b.roar || b.roll || b.shift || this.banner[i] && this.banner[i].kind !== 1 ? 'worried' : b.danger ? 'worried' : 'normal';
     const f = calm ? 0 : toss / 28, swing = f ? Math.sin((1 - f) * Math.PI) : 0, reel = calm ? 0 : hit / 38, look = mood === 'normal' && (this.age + i * 97) % 210 < 8 ? 'blink' : mood;
     const lean = f > 0.72 ? -(1 - f) * 0.9 : swing * 0.34 - reel * 0.3 - (lost ? 0.3 * Math.min(1, this.ended / 30) : 0), hop = calm ? 0 : won || shout > 30 ? Math.abs(Math.sin(t * 7)) * 5 : reel > 0.7 ? (reel - 0.7) * 16 : swing * 4;
-    actor(g, id, wing.x + inward * (swing * 9 - reel * 6) * z, foot, { mood: look, wear: this.stage.wear[slot], z, flip: !!slot, lean, hop, snap, squash: calm || lost ? 0 : Math.sin(t * (b.danger ? 9 : 2.6) + i * 2) * (b.danger ? 0.03 : 0.018), flash: !calm && hit > 33 ? 0.85 : 0 });
+    actor(g, id, wing.x + inward * (swing * 9 - reel * 6) * z, foot, { mood: look, wear: this.stage.wear[slot], z, flip: !!slot, lean, hop, snap, breath: !calm && !lost && Math.sin(t * (b.danger ? 9 : 2.6) + i * 2) > 0.2 ? 1 : 0, flash: !calm && hit > 33 ? 0.85 : 0 });
     let size = 17 * k; g.font = `${textSize(size, this.dpr)}px ${FONT}`; size = Math.max(9 * k, Math.min(size, size * wing.w * 0.94 / g.measureText(info.names[i]).width)); this.label(info.names[i], wing.x, foot + 17 * k, size, who(id).theme.frame[0]);
     if (b.ability) { meter(this, b, id, w.x - this.F, w.y + bh + this.F + 6 * k, bw + this.F * 2, 20 * k, true); gain(this, b, i, w); }
     if (shout > 40 && !over) {

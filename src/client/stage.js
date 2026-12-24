@@ -20,16 +20,18 @@ export function tint(img, color) {
   if (!kept[color]) { const [c, g] = make(img.width, img.height); g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); kept[color] = c; }
   return kept[color];
 }
-// A character on their feet at x, y. z: size of an art pixel. lean, hop, squash: how they move. flash: 0 to 1, white.
-export function actor(g, id, x, y, { mood = 'normal', wear = [], step = 0, lean = 0, hop = 0, squash = 0, flash = 0, flip = false, z = 1, dim = 0, snap = (n) => Math.round(n) } = {}) {
+// A character on their feet at x, y. z: size of an art pixel. lean, hop: how they move. breath: 1 when the upper body
+// sinks by a pixel. Whole pixels only: scaling by a percent or two drops rows, which ripple through the picture. flash: 0 to 1, white.
+export function actor(g, id, x, y, { mood = 'normal', wear = [], step = 0, lean = 0, hop = 0, breath = 0, flash = 0, flip = false, z = 1, dim = 0, snap = (n) => Math.round(n) } = {}) {
   const img = walker(id, step, mood, wear);
   g.fillStyle = '#00000048'; g.fillRect(snap(x - 13 * z), snap(y - z), 26 * z, 3 * z); g.fillRect(snap(x - 10 * z), snap(y - 2 * z), 20 * z, 5 * z);
-  g.save(); g.imageSmoothingEnabled = false; g.translate(snap(x), snap(y - hop * z + z)); if (flip) g.scale(-1, 1); g.transform(1, 0, -lean, 1, 0, 0); g.scale(z * (1 + squash), z * (1 - squash));
-  g.drawImage(img, -20, -img.height);
-  for (const [a, c] of [[flash, '#ffffff'], [dim, '#120c1e']]) if (a) { g.globalAlpha = a; g.drawImage(tint(img, c), -20, -img.height); }
+  g.save(); g.imageSmoothingEnabled = false; g.translate(snap(x), snap(y - hop * z + z)); if (flip) g.scale(-1, 1); g.transform(1, 0, -lean, 1, 0, 0); g.scale(z, z);
+  const h = img.height, waist = h - 13, body = (pic) => { if (!breath) return g.drawImage(pic, -20, -h); g.drawImage(pic, 0, waist + 1, pic.width, 12, -20, -12, pic.width, 12); g.drawImage(pic, 0, 0, pic.width, waist, -20, 1 - h, pic.width, waist); };
+  body(img);
+  for (const [a, c] of [[flash, '#ffffff'], [dim, '#120c1e']]) if (a) { g.globalAlpha = a; body(tint(img, c)); }
   g.restore();
 }
-const idle = (t, k, calm) => (calm ? {} : { squash: Math.sin(t * 2.6 + k) * 0.018, mood: (t + k * 1.3) % 3.4 < 0.13 ? 'blink' : 'normal' });
+const idle = (t, k, calm) => (calm ? {} : { breath: Math.sin(t * 2.6 + k) > 0.2 ? 1 : 0, mood: (t + k * 1.3) % 3.4 < 0.13 ? 'blink' : 'normal' });
 
 export class Stage {
   constructor(view) { this.view = view; this.homes = new Map(); this.started = 0; this.letters = null; }
@@ -81,7 +83,7 @@ export class Stage {
     if (won) for (let n = 0; n < 14; n++) { l.save(); l.translate(cx, 150 + low); l.rotate(n * TAU / 14 + time * 0.25); l.globalAlpha = 0.13; l.fillStyle = '#ffe788'; l.fillRect(0, -9, 300, 18); l.restore(); }
     const [lite, dark] = look.frame; for (const [x, y, w, h, c] of [[-62, 214, 124, 60, INK], [-60, 216, 120, 60, dark], [-60, 216, 120, 6, lite], [-60, 216, 120, 2, '#ffffff60']]) { l.fillStyle = c; l.fillRect(cx + x, y + low, w, h); }
     l.fillStyle = '#00000030'; for (let n = 0; n < 7; n++) l.fillRect(cx - 54 + n * 16, 229 + low, 12, 30);
-    actor(l, id, cx, 217 + low, won ? { mood: 'happy', hop: calm ? 0 : Math.abs(Math.sin(t * 4.2)) * 6, squash: calm ? 0 : Math.max(0, -Math.cos(t * 8.4)) * 0.05, z: 2, wear } : { mood: 'sad', lean: 0.05 * Math.sin(time * 1.5), squash: 0.03, z: 2, wear });
+    actor(l, id, cx, 217 + low, won ? { mood: 'happy', hop: calm ? 0 : Math.abs(Math.sin(t * 4.2)) * 6, breath: !calm && Math.cos(t * 8.4) > 0.8 ? 1 : 0, z: 2, wear } : { mood: 'sad', breath: Math.sin(time * 1.8) > 0 ? 1 : 0, z: 2, wear });
     if (won && !calm) for (let n = 0; n < 60; n++) { const p = (t * (0.18 + rnd(n) * 0.14) + rnd(n + 3)) % 1; l.fillStyle = ['#e5473f', '#f7c62e', '#2f86e8', '#45b04a', '#ff8fd0'][n % 5]; l.fillRect(Math.round(rnd(n + 7) * a * 0.55 + Math.sin(t * 2 + n) * 8), Math.round(p * (b + 24) - 12), Math.abs(Math.sin(t * 5 + n)) * 3 + 1, 3); }
     if (!won) for (let n = 0; n < 34; n++) { const p = (time * 0.9 + rnd(n)) % 1; l.fillStyle = '#8fb8e060'; l.fillRect(Math.round(rnd(n + 7) * a * 0.6 - p * 16), Math.round(p * b), 1, 7); }
     this.show(P); this.shade(0.4);
