@@ -108,7 +108,13 @@ export function createApp() {
     if (b.passing || curtain.calm || !b.matches(SCENE) || (b.id === 'quit' && kind === 'run' && !quitting) || (b.id === 'ready') || (b.closest('#perkCards') && performance.now() - shownAt < 350)) return;
     e.stopPropagation(); e.preventDefault(); audio.play('click'); swapTo(() => { b.passing = true; b.click(); b.passing = false; });
   }, true);
-  $('panel').addEventListener('pointerover', (e) => { const b = e.target.closest('.menu button'); if (b && e.pointerType === 'mouse' && document.activeElement !== b) b.focus({ preventScroll: true }); });
+  // The line under the mouse is picked out, but only when the mouse itself moves: browsers also report a pointer at rest
+  // when the menu slides beneath it, and that would snatch the selection back from a controller.
+  let mouseAt = null;
+  $('panel').addEventListener('pointermove', (e) => {
+    const was = mouseAt; mouseAt = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse' || !was || (was[0] === e.clientX && was[1] === e.clientY)) return;
+    const b = e.target.closest('.menu button'); if (b && document.activeElement !== b) b.focus({ preventScroll: true });
+  });
   $('panel').addEventListener('focusin', (e) => { if (e.target.closest('.menu')) prompts(); });
   const seen = (el) => el.getClientRects().length > 0; // on screen. offsetParent would miss fixed ones, such as the profile button
   // Nobody should have to scroll on a wide screen: a page that is too tall is shrunk until it fits.
@@ -794,6 +800,9 @@ export function createApp() {
       const near = dx < 0 ? from.previousElementSibling : from.nextElementSibling; if (near) { near.focus(); near.click(); audio.play('click'); } return;
     }
     if (from.id === 'thisItem' && dx) { browse(dx); return audio.play('click'); } // left and right flip through the items
+    if (dy && from.closest('.menu')) { // a list: one line at a time, however long the words are
+      const next = list[list.indexOf(from) + dy]; return next?.focus({ preventScroll: true });
+    }
     const c = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = c(from);
     let best = null, score = Infinity;
     for (const el of list) {
