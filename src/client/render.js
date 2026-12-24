@@ -135,6 +135,8 @@ export class Renderer {
         if (e.type === 'free') this.fx[i].push({ kind: 'snip', x: e.x, y: e.y, born, t: 0, life: 40 });
         if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, w: e.w, h: e.h, born, t: 0 }; this.shout[i] = 40; }
         if (e.type === 'perk') { this.fx[i].push({ kind: 'card', text: { ward: 'Blocked', encore: 'Encore', eater: 'Stone Eater', bond: 'Bond', patience: `Patience +${e.n}` }[e.id], wide: true, color: '#7a3fd0', x: 3.5, y: 13, born, t: 0, life: 75 }); this.shout[i] = 50; }
+        if (e.type === 'faster') this.fx[i].push({ kind: 'card', text: 'Speed up!', wide: true, color: '#d8481f', x: 3.5, y: 10, born, t: 0, life: 90 });
+        if (e.type === 'overflow') { this.fx[i].push({ kind: 'card', text: Number.isFinite(e.left) ? (e.left === 1 ? 'Last life!' : `${e.left} lives left`) : 'Overflow!', wide: true, color: '#b3202a', x: 3.5, y: 8, born, t: 0, life: 110 }); this.shake[i] = this.calm ? 0 : 24; }
         if (e.type === 'push') this.orbs.push({ from: i, ...(this.lastClear?.[i] || { x: 4, y: 6 }), size: 10 + e.rows * 8, rows: e.rows, t: 0 });
         if (e.type === 'shoved') { // the ground heaves
           this.banner[i] = { shove: e.rows, t: 0, life: 46 }; this.shake[i] = this.calm ? 0 : 18 + e.rows * 6;
@@ -175,13 +177,15 @@ export class Renderer {
     match.boards.forEach((b, i) => this.board(b, i, info, match));
     const [a, b] = this.wells, s = this.s, bw = s * COLS;
     const mid = (a.x + bw + b.x) / 2;
-    const sec = Math.floor(match.clock / C.TICKS_PER_SECOND);
+    const timed = match.blitz?.seconds, sec = timed ? Math.ceil(match.left / C.TICKS_PER_SECOND) : Math.floor(match.clock / C.TICKS_PER_SECOND), ink = timed && sec <= 10 ? '#ff7a62' : '#fff6dc';
+    const lives = match.blitz?.lives ? match.boards[0].lives : null;
     const time = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     if (this.gap >= 110 && info.mode === 'tutorial') { /* no clock while learning */ } else if (this.gap >= 110) {
       const y = a.y + s * this.rows * 0.47;
-      this.label(time, mid, y, 40);
+      this.label(time, mid, y, 40, ink);
       this.label(`Speed ${match.boards[0].level + 1}`, mid, y + 38, 22);
-    } else if (info.mode !== 'tutorial') this.label(time, mid, a.y - 44, 20);
+      if (lives !== null) this.hearts(mid, y + 64, lives, 3);
+    } else if (info.mode !== 'tutorial') { this.label(time, mid, a.y - 44, 20, ink); if (lives !== null) this.hearts(mid, a.y - 24, lives, 1); }
     match.boards.forEach((b, i) => { if (!(info.mode === 'tutorial' && i && this.gap >= 110)) this.fighter(b, i, info, match, mid); }); // the coach has his own panel
     match.boards.forEach((b, i) => this.slot(b, i, info));
     this.fly(match, info);
@@ -379,7 +383,7 @@ export class Renderer {
       if (f.kind !== 'card') continue;
       const size = Math.max(22, s * 1.05), grow = this.calm ? 1 : Math.min(1, 0.4 + f.t * 0.12);
       const lift = this.calm ? 0 : Math.min(1, f.t / 16) * s * 0.9;
-      const long = f.wide ? size * 2.5 : size, cx = Math.max(w.x + long / 2, Math.min(w.x + bw - long / 2, px(f.x + 0.5)));
+      const long = f.wide ? size * Math.max(2.5, 0.6 + f.text.length * 0.3) : size, cx = Math.max(w.x + long / 2, Math.min(w.x + bw - long / 2, px(f.x + 0.5)));
       const cy = Math.max(w.y + size / 2, Math.min(w.y + bh - size / 2, py(f.y + b.rowsRisen - f.born - 0.5) - lift)), h = size * grow, l = long * grow;
       g.globalAlpha = Math.min(1, (f.life - f.t) / 10);
       box(g, cx - l / 2 - 2, cy - h / 2 - 2, l + 4, h + 4, 2, '#1e1728');
@@ -397,7 +401,7 @@ export class Renderer {
       this.label(look.hit, 0, 1, z, look.color); g.restore();
     }
     if (match.winner !== null) {
-      const t = match.winner === 'draw' ? 'Draw' : lost ? 'Buried' : 'Winner';
+      const t = match.winner === 'draw' ? 'Draw' : lost ? (match.blitz?.seconds ? 'Outscored' : 'Buried') : 'Winner';
       this.label(t, w.x + bw / 2, w.y + bh * 0.4, Math.min(48, bw * 0.24), lost ? '#fff6dc' : '#ffe788');
     }
   }
@@ -563,6 +567,12 @@ export class Renderer {
   }
 
   // The character: reacts to danger, combos and the result.
+  // Survival lives, centered on x. u: size of an art pixel.
+  hearts(x, y, left, u) {
+    const g = this.g, art = ['.kkk.kkk.', 'krrrkrrrk', 'krrrrrrrk', '.krrrrrk.', '..krrrk..', '...krk...', '....k....'];
+    for (let n = 0; n < 3; n++) art.forEach((r, j) => [...r].forEach((c, k) => { if (c !== '.') { g.fillStyle = c === 'k' ? '#1e1728' : n < left ? '#ff4a3a' : '#4a4360'; g.fillRect(Math.round(x - 14.5 * u + n * 10 * u + k * u), Math.round(y + j * u), u, u); } }));
+  }
+
   fighter(b, i, info, match, mid) {
     const g = this.g, slot = i ^ info.side, w = this.wells[slot], id = this.stage.chars[slot], s = this.s, bw = s * COLS;
     const shout = this.shout[i], lost = match.winner !== null && match.winner !== i;

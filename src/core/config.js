@@ -34,6 +34,7 @@ export const chainStop = (links) => Math.min(200, 40 + links * 25);
 
 // Stack rise: ticks per row, one entry per LEVEL_TICKS of match time.
 export const LEVEL_TICKS = 25 * TICKS_PER_SECOND;
+export const BLITZ_STEP = 60 * TICKS_PER_SECOND, BLITZ_LEVELS = 2; // Blitz instead gets this many levels faster every minute
 export const RISE_PERIODS = [588, 511, 441, 381, 329, 284, 246, 214, 186, 162, 141, 123];
 export const RISE_UNITS = 100000; // integer sub-row units, so there is no float drift
 export const RAISE_STEP = Math.ceil(RISE_UNITS / 6); // manual raise: one press lifts one full row in 6 ticks

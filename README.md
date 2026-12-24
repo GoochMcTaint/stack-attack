@@ -106,6 +106,10 @@ Medium. On Hard he is stronger still, and up to three times a battle, at least 8
 tile: it turns every block on your board to stone, so the first try to move one only cracks it free. Finishing Story on
 Hard makes him a playable character (`bossOpen` in `src/shared/unlocks.js`). Nothing in the game says so beforehand.
 
+**Blitz** (`src/shared/blitz.js`) is about points alone, against a random rival: 3 minutes, 5 minutes, or Survival with
+three lives. Overflowing clears the board; in Survival it also costs a life. It gets two speed levels faster every minute.
+Best scores are kept for each way and difficulty. Blitz counts toward chain, combo and power-up unlocks, not wins or rank.
+
 **Stars**: a win earns one to three for its score (`src/shared/stars.js`). They are shown after the battle and buy nothing.
 
 **Rank** (`src/shared/rank.js`) runs from Wood 5 to Diamond 1, 100 points a step. A win is worth more on higher

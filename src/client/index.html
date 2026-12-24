@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Stack Attack</title>
-<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then climb the ranks in the story, an 8-round adventure with perks, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
+<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then climb the ranks in the story, an 8-round adventure with perks, a score-chasing Blitz, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -40,8 +40,17 @@
     <section id="modes" class="bare tips">
       <button id="story" class="big" data-tip="Take on the whole cast, one by one. Every character has their own ending.">Story</button>
       <button id="adventure" class="big" data-tip="8 random battles, one life. Pick a new perk after every win.">Adventure</button>
+      <button id="blitz" class="big" data-tip="Score all you can against the clock, or survive on 3 lives.">Blitz</button>
       <button id="quickPlay" class="big" data-tip="One battle, against the computer or a friend.">Quick Play</button>
       <button id="toPowers" class="big sun" data-tip="See what every power-up does.">Powers</button>
+      <button class="big plain" data-back>Back</button>
+      <p class="tip" role="status"></p>
+    </section>
+
+    <section id="blitzMenu" class="bare tips">
+      <button data-way="3" class="big" data-tip="It speeds up every minute. Overflowing clears your board and costs time.">3 Minutes</button>
+      <button data-way="5" class="big" data-tip="The longer round, and it gets a lot faster by the end.">5 Minutes</button>
+      <button data-way="survival" class="big" data-tip="No clock. Overflow three times and it is over.">Survival</button>
       <button class="big plain" data-back>Back</button>
       <p class="tip" role="status"></p>
     </section>
@@ -69,11 +78,12 @@
       <p id="powerHow"></p>
     </section>
 
-    <section id="levelMenu" class="bare">
+    <section id="levelMenu" class="bare tips">
       <button data-start="easy" class="big">Easy</button>
       <button data-start="medium" class="big">Medium</button>
       <button data-start="hard" class="big">Hard</button>
       <button class="big plain" data-back>Back</button>
+      <p class="tip" role="status"></p>
     </section>
 
     <section id="profile" class="wide">

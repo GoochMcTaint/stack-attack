@@ -18,6 +18,7 @@ export class Board {
     this.baseLevel = level; // speed level the match starts at
     this.mods = { ...C.MODS }; this.wards = 0; // perks, see MODS
     this.extra = 0; this.bonded = 0; this.waited = 0; this.eaten = 0; // attack points from bonded matches, how many so far, ticks since raising, stone broken
+    this.lives = 0; // Blitz: overflows left, each of which clears the board. 0 is an ordinary match
     this.petrify = 0; this.petrifyAt = 0; // the boss on Hard: Petrify tiles left to appear, and when the next one may
     this.boost = 0; // extra attack points per combo or chain, for campaign rivals
     this.rng = new Rng(seed);
@@ -116,7 +117,7 @@ export class Board {
   }
 
   get level() {
-    return Math.min(C.RISE_PERIODS.length - 1, this.baseLevel + Math.floor(this.tick / C.LEVEL_TICKS));
+    return Math.min(C.RISE_PERIODS.length - 1, this.baseLevel + (this.lives ? 0 : Math.floor(this.tick / C.LEVEL_TICKS)));
   }
 
   receive(w, h) {
@@ -611,7 +612,19 @@ export class Board {
     for (let y = ROWS; y < H; y++) if (this.grid[y].some(Boolean)) return this.die();
   }
 
-  die() { this.dead = true; this.events.push({ type: 'dead' }); }
+  die() {
+    if (this.lives > 1) return this.restart();
+    this.lives = 0; this.dead = true; this.events.push({ type: 'dead' });
+  }
+  // Blitz: a fresh board. Score, stats, speed and the power-up in hand stay.
+  restart() {
+    this.lives--;
+    for (const row of this.grid) row.fill(null);
+    Object.assign(this, { pieces: [], incoming: [], shoves: [], hits: [], ball: null, pushing: 0, push: 0, topTimer: 0, riseAcc: 0, chain: 0, points: 0, extra: 0, freeze: 0, surge: 0, gray: 0, raising: false, danger: false, busy: false, stop: 60, cursor: { x: 3, y: 3, vertical: false } });
+    for (let y = 0; y < C.START_ROWS; y++) for (let x = 0; x < COLS; x++) this.grid[y][x] = this.block(this.pickColor(x, y));
+    this.nextRow = this.makeRow();
+    this.events.push({ type: 'overflow', left: this.lives });
+  }
 
   hash(h) {
     const add = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };

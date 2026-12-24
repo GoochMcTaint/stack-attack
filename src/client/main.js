@@ -8,6 +8,7 @@ import { PLAYABLE, BOSS, who, canPlay } from '../shared/roster.js';
 import { battle, rivals, STAGES } from '../shared/campaign.js';
 import { newRun, cleanRun, roundBattle, roundDone, takePerk, goals, ROUNDS } from '../shared/adventure.js';
 import { LINES, perkName, perkText } from '../shared/perks.js';
+import { WAYS, blitzBattle, blitzGoals } from '../shared/blitz.js';
 import { starGoals, starsFor } from '../shared/stars.js';
 import { rankOf, rankHint } from '../shared/rank.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
@@ -18,7 +19,7 @@ import { MenuArt } from './title.js';
 import { drawCharacter, sprite, walker } from './characters.js';
 import { itemIcon } from './wardrobe.js';
 import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
-import { cleanProgress, battleDone, storyDone, bossOpen, bossBeaten, toward, describe, claim } from '../shared/unlocks.js';
+import { cleanProgress, battleDone, blitzDone, storyDone, bossOpen, bossBeaten, toward, describe, claim } from '../shared/unlocks.js';
 import { HEAD } from './pixels.js';
 import { PALETTE, drawBlock } from './blocks.js';
 import { POWER_LOOK } from './sprites.js';
@@ -56,7 +57,7 @@ export function createApp() {
   if (!who(rival) || rival === BOSS.id) rival = 'jinx';
   if (!['easy', 'medium', 'hard'].includes(level)) level = 'medium';
   // High scores on this device, for each difficulty: a whole Story (runs), a whole Adventure, and a single CPU battle.
-  const best = { runs: {}, adventure: {}, cpu: {}, ...load('best', {}) };
+  const best = { runs: {}, adventure: {}, blitz: {}, cpu: {}, ...load('best', {}) };
   function record(table, key, score) { const old = best[table][key] || 0; if (score <= old) return false; best[table][key] = score; save('best', best); return true; }
   let kind = null; // campaign (Story), run (Adventure), cpu, player
   let run = null, setup = 'campaign'; // run: the Adventure being played, see src/shared/adventure.js. setup: which of the two the menus are for
@@ -67,7 +68,7 @@ export function createApp() {
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(savedGame() ? 'saveMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
+    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(setup === 'blitz' ? 'blitzMenu' : savedGame() ? 'saveMenu' : 'modes'), blitzMenu: () => show('modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
     options: () => show(optionsFrom), wiping: () => show('options'), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
 
@@ -78,6 +79,7 @@ export function createApp() {
     if (!id) { document.activeElement?.blur(); return; }
     $('panel').scrollTop = 0; fit();
     if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
+    if (id === 'levelMenu') for (const b of all('[data-start]')) { const s = bestFor(b.dataset.start); b.dataset.tip = s ? `Your best: ${points(s)}` : 'No score yet.'; }
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
     const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find(seen);
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
@@ -189,7 +191,8 @@ export function createApp() {
     paintRank($('myRank'), progress.rank);
     for (const b of $('myCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine);
     const tops = [['Story', 'runs'], ['Adventure', 'adventure']].flatMap(([name, key]) => { const list = ['easy', 'medium', 'hard'].filter((d) => best[key][d]).map((d) => `${title(d)} ${points(best[key][d])}`); return list.length ? [`Best ${name}: ${list.join(', ')}`] : []; });
-    $('myBest').replaceChildren(...(tops.length ? tops : ['No Story or Adventure scores yet.']).flatMap((s, i) => (i ? [document.createElement('br'), s] : [s])));
+    for (const [w, { name }] of Object.entries(WAYS)) { const list = ['easy', 'medium', 'hard'].filter((d) => best.blitz[`${w}|${d}`]).map((d) => `${title(d)} ${points(best.blitz[`${w}|${d}`])}`); if (list.length) tops.push(`Best Blitz, ${name}: ${list.join(', ')}`); }
+    $('myBest').replaceChildren(...(tops.length ? tops : ['No best scores yet.']).flatMap((s, i) => (i ? [document.createElement('br'), s] : [s])));
     for (const b of $('slots').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
     const list = shelf(), item = list[at], locked = !!item && !owned(item.id), g = $('itemArt').getContext('2d'), empty = list.length < 2;
     g.clearRect(0, 0, 38, 38); if (item) { g.globalAlpha = locked ? 0.55 : 1; g.drawImage(icons38[item.id], 0, 0); g.globalAlpha = 1; }
@@ -214,8 +217,14 @@ export function createApp() {
   function copy(src, skip = 0) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height - skip; c.getContext('2d').drawImage(src, 0, -skip); return c; } // skip: rows left off the top
 
   $('confirm').onclick = () => startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0, difficulty: level }, `${title(level)} CPU`);
+  const bestFor = (d) => (setup === 'blitz' ? best.blitz[`${way}|${d}`] : best[setup === 'run' ? 'adventure' : 'runs'][d]);
+  let way = '3'; // the kind of Blitz, see src/shared/blitz.js
+  function blitz(difficulty) { kind = 'blitz'; hero = mine; startBattle(blitzBattle(hero, way, difficulty, Math.random()), `Blitz: ${WAYS[way].name}`); }
+  for (const b of all('[data-way]')) b.onclick = () => { way = b.dataset.way; show('levelMenu'); };
+  $('blitz').onclick = () => { setup = 'blitz'; show('blitzMenu'); };
   for (const b of all('[data-start]')) b.onclick = () => {
     hero = mine;
+    if (setup === 'blitz') return blitz(b.dataset.start);
     if (setup === 'run') { run = newRun(hero, b.dataset.start, seed()); save('adventure', run); return path(); }
     campaign = { hero, level: b.dataset.start, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); ladder();
   };
@@ -316,7 +325,7 @@ export function createApp() {
   // A different tune from last time.
   const pickTune = () => { const others = BATTLE_SONGS.filter((s) => s !== tune); return others[Math.floor(Math.random() * others.length)]; };
   // The points for two and three stars in the battle at hand.
-  const targets = () => (app.mode === 'play' && kind === 'run' ? goals(run) : app.mode === 'play' && kind === 'campaign' ? starGoals(campaign.level, campaign.stage) : starGoals(app.mode === 'play' ? current.difficulty : 'medium', 3));
+  const targets = () => (app.mode === 'play' && kind === 'blitz' ? blitzGoals(current.way, current.difficulty) : app.mode === 'play' && kind === 'run' ? goals(run) : app.mode === 'play' && kind === 'campaign' ? starGoals(campaign.level, campaign.stage) : starGoals(app.mode === 'play' ? current.difficulty : 'medium', 3));
   let quitting = false;
   function togglePause() {
     if (app.mode === 'play') { app.mode = 'pause'; $('quit').textContent = kind === 'run' ? (run.perks.death && !run.cheated ? 'Give up (uses Cheat Death)' : 'Give up (ends the run)') : 'Quit match'; quitting = false; show('pause'); }
@@ -412,7 +421,14 @@ export function createApp() {
 
   // ---- after a match -----------------------------------------------------
   let runBest = false;
+  function blitzResult() {
+    const m = app.match, [me, them] = m.boards.map((b) => b.stats), name = who(current.rival).name, level = current.difficulty, key = `${current.way}|${level}`;
+    const stars = starsFor(targets(), me.score); runBest = record('blitz', key, me.score);
+    blitzDone(progress, me); save('progress', progress); news = true;
+    finish(current.way === 'survival' ? 'Out of lives' : 'Time’s up!', current.way === 'survival' ? `You lasted ${mmss(Math.floor(m.clock / 60))}.` : me.score === them.score ? `You and ${name} tied.` : me.score > them.score ? `You outscored ${name} by ${points(me.score - them.score)}.` : `${name} outscored you by ${points(them.score - me.score)}.`, true, { stars });
+  }
   function result() {
+    if (kind === 'blitz' && app.mode === 'play') return blitzResult();
     runBest = false;
     const w = serverResult ? serverResult.winner : app.match.winner, won = w === app.side, them = who(app.chars[1 - app.side]).name;
     if (w === 'void') return finish('Match cancelled', 'The two games fell out of step, so the match was not counted.');
@@ -451,15 +467,17 @@ export function createApp() {
     if (kind === 'campaign' && !wasOnline) extra.push(['Story score', points(campaign.score || 0) + (runBest ? ', new best' : '')]);
     if (kind === 'run' && !wasOnline) extra.push(['Run score', points(run.score) + (runBest ? ', new best' : '')]);
     if (kind === 'cpu' && !wasOnline) { const fresh = won && record('cpu', current.level, me.score); extra.push([`Best win on ${title(level)}`, points(best.cpu[current.level] || 0) + (fresh ? ', new best' : '')]); }
-    $('stats').innerHTML = [['Score', points(me.score)], ...extra, ['Time', mmss(Math.floor(m.clock / 60))], ['Biggest combo', me.bestCombo], ['Longest chain', me.bestChain]]
+    if (kind === 'blitz') extra.push([`Best on ${title(current.difficulty)}`, points(best.blitz[`${current.way}|${current.difficulty}`]) + (runBest ? ', new best' : '')], [`${who(current.rival).name}’s score`, points(m.boards[1].stats.score)]);
+    $('stats').innerHTML = [['Score', points(me.score)], ...extra, ...(m.blitz ? [] : [['Time', mmss(Math.floor(m.clock / 60))]]), ['Biggest combo', me.bestCombo], ['Longest chain', me.bestChain]]
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
       : next ? ['Continue', 'Back to title', next, toTitle]
         : kind === 'campaign' ? (won ? ['Next battle', 'Save and quit', ladder, toTitle] : ['Try again', 'Back to the path', () => $('fight').onclick(), ladder])
         : kind === 'run' ? { perk: ['Choose a perk', 'Save and quit', path, toTitle], retry: ['Try again', 'Back to the path', () => $('fight').onclick(), path], won: ['Continue', 'Back to title', () => runOver(true), toTitle], over: ['Continue', 'Back to title', () => runOver(false), toTitle] }[end]
+          : kind === 'blitz' ? ['Play again', 'Change mode', () => blitz(current.difficulty), () => show('blitzMenu')]
           : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
     $('again').textContent = a; $('toMenu').textContent = b; $('again').onclick = go; $('toMenu').onclick = leave;
-    $('starShow').hidden = m.winner === 'draw' || verdict === 'Connection lost' || verdict === 'Match cancelled'; $('starShow').ariaLabel = `${got} of 3 stars`;
+    $('starShow').hidden = (m.winner === 'draw' && kind !== 'blitz') || verdict === 'Connection lost' || verdict === 'Match cancelled'; $('starShow').ariaLabel = `${got} of 3 stars`;
     $('rankRow').hidden = !rank; $('rankRow').classList.remove('up'); $('rankRow').querySelector('small').textContent = '';
     award = { got, rank, down: 0, step: rank ? paintRank($('rankRow'), rank[0], rank[1], 0) : 0, done: false };
     show('result');
@@ -770,8 +788,9 @@ export function createApp() {
     soundEvents(audio, m, app.side, app.chars);
     if (m.tick < COUNTDOWN_TICKS && m.tick % (COUNTDOWN_TICKS / 3) === 1) audio.play('count');
     if (m.tick === COUNTDOWN_TICKS) audio.play('go');
-    if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number') setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
+    if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side || m.blitz?.seconds ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number') setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
     if (m.tick <= COUNTDOWN_TICKS) return;
+    if (m.blitz?.seconds && m.left <= 600 && m.left % 60 === 0) audio.play('count'); // the last ten seconds
     // The music hurries as your stack climbs, and most of all while it is being forced up.
     const home = who(view.stage.home), me = m.boards[app.side], high = me.grid.findLastIndex((r) => r.some((k) => k && (k.g ? k.s !== FALL : k.s === IDLE))) + 1;
     audio.setSong(home === BOSS ? 'boss' : tune, home === BOSS ? 0 : home.key);
@@ -814,7 +833,7 @@ export function createApp() {
       if (t > 4) beginBattle();
     } else if (app.screen === 'powers' || app.screen === 'perkPick') art.wall();
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
-    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'saveMenu', 'bye', 'options'].includes(app.screen)) { art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'saveMenu'].includes(app.screen)); }
+    else if (['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu', 'bye', 'options'].includes(app.screen)) { art.title(['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu'].includes(app.screen)); }
     else if (app.screen === 'ladder') walk(now);
     else art.home(app.screen === 'select' ? rival : hero);
     if (app.screen === 'profile') drawModel(now);

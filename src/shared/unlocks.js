@@ -29,6 +29,8 @@ export function battleDone(p, { won, rival, level, stats, seconds = 0, stars = 1
   if (won && rank(level) >= 0) p.wins[`${rival}|${level}`] = (p.wins[`${rival}|${level}`] || 0) + 1;
   if (rank(level) >= 0) p.rank = rankAfter(p.rank, { won, level, stars, chain: stats.bestChain, boss: rival === BOSS.id }, bossBeaten(p));
 }
+// Blitz has no winners and runs long, so only what you did in it counts: chains, combos and power-ups.
+export function blitzDone(p, stats) { p.chain = Math.max(p.chain, stats.bestChain); p.combo = Math.max(p.combo, stats.bestCombo); p.powers += stats.used; }
 export const bossBeaten = (p) => !!p.wins[`${BOSS.id}|hard`];
 // Finishing Story on Hard makes Mossgrin playable. Nothing in the game mentions it until then.
 export const bossOpen = (p) => p.runs.some((r) => r.split('|')[1] === 'hard');

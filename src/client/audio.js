@@ -346,6 +346,8 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'ball') audio.power('pinball', vol);
       else if (e.type === 'ping') audio.power(e.hit ? 'smash' : 'ping', vol);
       else if (e.type === 'ballend') audio.power('ballend', vol);
+      else if (e.type === 'faster') { if (mine) audio.play('go'); }
+      else if (e.type === 'overflow') { if (mine) { audio.power('boom'); audio.play('lose'); } }
       else if (e.type === 'perk') audio.play('bank', { chain: 4 });
       else if (e.type === 'shoved') audio.power('shove', mine ? 1 : 0.45);
       else if (e.type === 'push' && !mine) audio.play('warn');
