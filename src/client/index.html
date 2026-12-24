@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Stack Attack</title>
-<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then play the story, a 12-round adventure with perks, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
+<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then play the story, an 8-round adventure with perks, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -30,18 +30,20 @@
       <button id="toProfile" aria-label="Profile"><small>Profile</small><canvas id="meArt" width="48" height="78" aria-hidden="true"></canvas><b id="meName"></b></button>
     </section>
 
-    <section id="modes" class="bare">
-      <button id="story" class="big">Story</button>
-      <button id="adventure" class="big">Adventure</button>
-      <button id="quickPlay" class="big">Quick Play</button>
-      <button id="toPowers" class="big sun">Powers</button>
+    <section id="modes" class="bare tips">
+      <button id="story" class="big" data-tip="Beat all seven rivals, then the boss. Each character has their own ending.">Story</button>
+      <button id="adventure" class="big" data-tip="8 random rivals and 3 lives. Pick a perk after every win.">Adventure</button>
+      <button id="quickPlay" class="big" data-tip="One battle, against the computer or a friend.">Quick Play</button>
+      <button id="toPowers" class="big sun" data-tip="See what every power-up does.">Powers</button>
       <button class="big plain" data-back>Back</button>
+      <p class="tip" role="status"></p>
     </section>
 
-    <section id="quickMenu" class="bare">
-      <button data-mode="cpu" class="big">Vs CPU</button>
-      <button data-mode="player" class="big">Vs Player</button>
+    <section id="quickMenu" class="bare tips">
+      <button data-mode="cpu" class="big" data-tip="Choose your rival and the difficulty.">Vs CPU</button>
+      <button data-mode="player" class="big" data-tip="Play a friend online, or find a match.">Vs Player</button>
       <button class="big plain" data-back>Back</button>
+      <p class="tip" role="status"></p>
     </section>
 
     <section id="saveMenu" class="bare">

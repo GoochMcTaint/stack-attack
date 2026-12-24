@@ -10,7 +10,7 @@ export const LINES = [
   { id: 'slow', name: 'Slow Rise', tiers: ['Your stack rises 15% slower.', 'Your stack rises 30% slower.', 'Your stack rises 45% slower.'], set: (m, t) => { m.rise = [85, 70, 55][t - 1]; } },
   { id: 'score', name: 'High Roller', tiers: ['Every point you score is worth 50% more.', 'Every point you score is worth double.', 'Every point you score is worth triple.'], set: (m, t) => { m.score = [150, 200, 300][t - 1]; } },
   { id: 'luck', name: 'Lucky Finds', tiers: ['Power-ups turn up 50% more often.', 'Power-ups turn up twice as often, and you start each battle holding one.'], set: (m, t) => { m.luck = t; } },
-  { id: 'encore', name: 'Encore', tiers: ['1 in 4 chance to keep a power-up after using it.', '1 in 2 chance to keep a power-up after using it.'], set: (m, t) => { m.encore = t * 25; } },
+  { id: 'encore', name: 'Encore', tiers: ['10% chance to keep a power-up after using it.', '20% chance to keep a power-up after using it.'], set: (m, t) => { m.encore = t * 10; } },
   { id: 'pinball', name: 'Pinball Wizard', tiers: ['Your pinball lasts 8 seconds or 16 blocks.', 'Your pinball lasts 12 seconds or 26 blocks.'], set: (m, t) => { m.ballTicks = [480, 720][t - 1]; m.ballBlocks = [16, 26][t - 1]; } },
   { id: 'breath', name: 'Deep Breath', tiers: ['Combos and chains hold your stack still 50% longer.', 'Combos and chains hold your stack still twice as long.'], set: (m, t) => { m.stop = [150, 200][t - 1]; } },
   { id: 'hex', name: 'Long Hex', tiers: ['Freeze, Speed Up and Colorblind last 50% longer on rivals.', 'Freeze, Speed Up and Colorblind last twice as long on rivals.'], set: (m, t) => { m.hex = [150, 200][t - 1]; } },

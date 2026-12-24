@@ -28,7 +28,7 @@ test('offers: three different perks, upgrades only for what you own, one tier at
   assert.deepEqual(offer(Object.fromEntries(LINES.map((l) => [l.id, l.tiers.length])), rng), []);
 });
 
-test('a run: 12 rivals, never yourself, no quick repeats, the idol only late', () => {
+test('a run: 8 rivals, never yourself, no quick repeats, the idol only late', () => {
   const met = new Set();
   for (let s = 1; s < 200; s++) {
     const { rivals } = newRun('pip', 'medium', s); assert.equal(rivals.length, ROUNDS); assert.ok(!rivals.includes('pip'));
@@ -46,7 +46,8 @@ test('a run: wins bring a choice, losses cost a life, and it survives saving at 
     const b = roundBattle(r); assert.ok(b.skill > skill); skill = b.skill;
     assert.equal(roundDone(r, true, 100), 'perk'); again(); assert.ok(!takePerk(r, 'nope')); const id = r.offer[0], was = r.perks[id] || 0; assert.ok(takePerk(r, id)); assert.equal(r.perks[id], was + 1); assert.ok(!takePerk(r, id), 'one per win'); again();
   }
-  assert.equal(roundDone(r, true, 100), 'won'); assert.equal(r.score, 1200);
+  assert.equal(roundDone(r, true, 100), 'won'); assert.equal(r.score, ROUNDS * 100);
+  const long = { ...newRun('pip', 'easy', 1), round: 10 }; long.rivals = [...long.rivals, 'jinx', 'snaps', 'tango', 'boomer']; assert.equal(cleanRun(long).rivals.length, ROUNDS); assert.equal(cleanRun(long).round, ROUNDS - 1, 'an old 12-round save goes on to the final round');
   const l = newRun('zuzu', 'easy', 1); assert.deepEqual([1, 2, 3].map(() => roundDone(l, false, 0)), ['retry', 'retry', 'over']);
   for (const bad of [null, {}, { ...r }, { ...newRun('pip', 'easy', 1), hero: 'x' }, { ...newRun('pip', 'easy', 1), lives: 9 }]) assert.equal(cleanRun(bad), null);
 });
@@ -64,5 +65,5 @@ test('perk effects in play', () => {
   { const [, b] = board(apply({ wind: 1 })); b.die(); assert.ok(!b.dead); b.die(); assert.ok(b.dead); }
   { const [, b] = board(apply({ hex: 2 })), [, c] = board({}); const time = (hex) => { const [m, x] = board({}); x.hitWith(0, hex); let n = 0; for (let i = 0; i < 900; i++) { m.step(0, 0); if (x.freeze) n++; } return n; }; assert.equal(b.mods.hex, 200); assert.equal(c.mods.hex, 100); assert.ok(Math.abs(time(200) / time(100) - 2) < 0.1); }
   { const rows = (own) => { const [m, b] = board(apply(own)); for (let i = 0; i < 900; i++) m.step(0, 0); return b.rowsRisen * 1e6 + b.riseAcc; }; assert.ok(rows({ slow: 3 }) < rows({ slow: 1 })); assert.ok(rows({ slow: 1 }) < rows({})); }
-  { let kept = 0; for (let s = 1; s <= 80; s++) { const [m, b] = board(apply({ encore: 2 }), s); b.held = 0; m.step(BTN.POWER, 0); if (b.held !== null) kept++; } assert.ok(kept > 25 && kept < 55, `${kept} of 80`); }
+  { let kept = 0; for (let s = 1; s <= 80; s++) { const [m, b] = board(apply({ encore: 2 }), s); b.held = 0; m.step(BTN.POWER, 0); if (b.held !== null) kept++; } assert.ok(kept > 6 && kept < 28, `${kept} of 80`); }
 });

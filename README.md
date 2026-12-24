@@ -36,7 +36,7 @@ Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewh
 | `src/themes/` | Everything that belongs to a theme: cast, sprites and backgrounds (see Themes below) |
 | `src/shared/lessons.js` | The tutorial: every line, board and goal, in order |
 | `src/shared/campaign.js` | Story: order of battles and difficulty curve |
-| `src/shared/adventure.js` | Adventure: 12 random rounds, lives and difficulty curve |
+| `src/shared/adventure.js` | Adventure: 8 random rounds, lives and difficulty curve |
 | `src/shared/perks.js` | Adventure perks: every line, tier and effect |
 | `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
 | `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
@@ -92,8 +92,8 @@ CPU wins are kept for each difficulty on the player's device.
 **Story** is a fixed climb: your seven rivals, then Mossgrin, with a victory scene for each character
 (`endings.js` in the theme folder). Lose as often as you like.
 
-**Adventure** is 12 rounds against random rivals with three lives. Every win offers three perks to choose from; Mossgrin
-can turn up from round 9. Giving up a round costs a life. Runs, and the perks on offer, are saved.
+**Adventure** is 8 rounds against random rivals with three lives. Every win offers three perks to choose from; Mossgrin
+can turn up from round 6. Giving up a round costs a life. Runs, and the perks on offer, are saved.
 
 There are 30 perks in 12 lines of two or three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
 the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board

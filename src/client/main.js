@@ -224,7 +224,7 @@ export function createApp() {
   }
   function runOver(won) {
     app.mode = 'over'; app.match = null; save('adventure', null); cheer = 0;
-    $('runVerdict').textContent = won ? 'All 12 rounds won!' : 'The run is over'; $('runFinal').textContent = `Score ${points(run.score)}${runBest ? ', a new best' : ''}`;
+    $('runVerdict').textContent = won ? `All ${ROUNDS} rounds won!` : 'The run is over'; $('runFinal').textContent = `Score ${points(run.score)}${runBest ? ', a new best' : ''}`;
     const lost = LIVES - run.lives, n = run.round;
     $('runText').textContent = won ? `${who(hero).name} beat every rival on ${title(run.level)}${lost ? ` with ${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : ' without losing a life'}.` : `${who(hero).name} won ${n} of ${ROUNDS} rounds on ${title(run.level)}. ${who(run.rivals[n]).name} had the last word.`;
     $('runOwned').replaceChildren(...perkChips()); $('runHero').dataset.won = won ? 'yes' : '';
@@ -561,6 +561,11 @@ export function createApp() {
   $('learn').onclick = startTutorial;
 
   // ---- menu wiring -------------------------------------------------------
+  // What each mode is, shown for whichever button is pointed at or focused.
+  for (const box of all('.tips')) {
+    const tip = box.querySelector('.tip'), say = (e) => { const b = e.target.closest('button'); if (b) { tip.textContent = b.dataset.tip || ''; tip.style.setProperty('--at', `${b.offsetTop - 2}px`); } };
+    box.addEventListener('focusin', say); box.addEventListener('pointerover', say);
+  }
   $('start').onclick = () => show('modes');
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
