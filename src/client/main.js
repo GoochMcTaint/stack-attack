@@ -15,7 +15,7 @@ import { rankOf, rankHint } from '../shared/rank.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
 import { Audio, soundEvents, BATTLE_SONGS } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
-import { Renderer, ENDING } from './render.js';
+import { Renderer, ENDING, FONT, uiScale } from './render.js';
 import { MenuArt } from './title.js';
 import { Picker } from './pick.js';
 import { Stage } from './stage.js';
@@ -27,7 +27,7 @@ import { cleanProgress, battleDone, blitzDone, storyDone, bossOpen, bossBeaten, 
 import { HEAD } from './pixels.js';
 import { PALETTE, drawBlock } from './blocks.js';
 import { POWER_LOOK } from './sprites.js';
-import { pixelPower, pixelPerk, pixelStar, pixelRank, pixelButton } from './icons.js';
+import { pixelPower, pixelPerk, pixelStar, pixelRank, pixelButton, pixelCross } from './icons.js';
 import { paintStars, landed, showTime } from './starshow.js';
 import { endingOf, paintEnding } from './ending.js';
 import { SERVER_URL } from './settings.js';
@@ -81,23 +81,49 @@ export function createApp() {
     app.screen = id; shownAt = performance.now(); if (id !== 'result') tell(); // leaving before the news was told
     $('panel').hidden = !id;
     for (const s of $('panel').children) s.hidden = s.id !== id;
-    if (!id) { $('prompts').hidden = true; document.activeElement?.blur(); return; }
-    $('panel').scrollTop = 0; fit();
+    if (!id) { prompts(); document.activeElement?.blur(); return; }
+    prompts(); $('panel').scrollTop = 0; fit(); // the bar takes some of the height
     if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
     if (id === 'levelMenu') for (const b of all('[data-start]')) { const s = bestFor(b.dataset.start); b.dataset.tip = s ? `Your best: ${points(s)}` : 'No score yet.'; }
     $('panel').querySelectorAll('.menu').forEach((s) => { if (!s.hidden) document.documentElement.style.setProperty('--head', `url(${headOf(hero)})`); }); prompts();
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
     const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find(seen);
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
+    prompts();
   }
 
   // The hero's head marks the line you are on.
   const heads = {}, headOf = (id) => heads[id] ||= copy(sprite(id, 'happy'), HEAD).toDataURL();
-  // What the buttons do here, along the bottom of every menu that lies over a scene.
+  // ---- which key does what ----
+  // Pictures of a key or a controller button, for whatever the player is holding. n: 0 select, 1 back, 3 profile.
+  const KEYS = { 0: 'Enter', 1: 'Esc', 3: 'P' }, caps = {};
+  const keyLabel = (n) => (device === 'pad' ? padName(n, input.family) : KEYS[n]);
+  function keyArt(n) { // the same as a picture, to put on a button
+    const name = keyLabel(n), id = (device === 'pad' ? 'pad ' : 'key ') + name; if (caps[id]) return caps[id];
+    if (device === 'pad') return (caps[id] = `url(${pixelButton(name).toDataURL()})`);
+    const c = document.createElement('canvas'), g = c.getContext('2d'), font = `56px ${FONT}`; g.font = font; const w = Math.ceil(g.measureText(name).width); c.width = w + 36; c.height = 78;
+    g.fillStyle = '#1e1728'; g.fillRect(0, 0, c.width, 78); g.fillStyle = '#8d86a8'; g.fillRect(6, 6, c.width - 12, 66); g.fillStyle = '#e9e4f5'; g.fillRect(6, 6, c.width - 12, 57); g.font = font; g.fillStyle = '#1e1728'; g.fillText(name, 18, 54); return (caps[id] = `url(${c.toDataURL()})`);
+  }
+  // The button on this page that does the same as going back.
+  const backButton = () => { const s = $(app.screen); return { powers: $('powerGrid').lastElementChild, ladder: $('leaveLadder'), runEnd: $('runDone'), pause: $('resume'), waiting: $('cancelWait'), result: $('backMenu').hidden ? $('toMenu') : $('backMenu') }[app.screen] || s.querySelector('[data-back]'); };
+  // Puts the keys on the buttons, and lists along the bottom what can be done from here.
   function prompts() {
-    const el = app.screen && $(app.screen), on = !!el?.classList.contains('menu') && !lesson; $('prompts').hidden = !on; if (!on) return;
-    const pad = device === 'pad', key = (n, text) => { const s = document.createElement('span'), k = pad ? pixelButton(padName(n, input.family)) : Object.assign(document.createElement('kbd'), { textContent: { 0: 'Enter', 1: 'Esc' }[n] }); s.append(k, text); return s; }, tip = document.createElement('em');
-    tip.textContent = document.activeElement?.dataset?.tip || ''; $('prompts').replaceChildren(key(0, 'Select'), ...(app.screen === 'title' ? (pad ? [key(3, 'Profile')] : []) : [key(1, 'Back')]), tip);
+    const root = document.documentElement.style; root.setProperty('--key-go', keyArt(0)); root.setProperty('--key-back', keyArt(1)); document.body.classList.toggle('touch', device === 'touch');
+    const page = !lesson && !splash && device !== 'touch' && app.screen && $(app.screen); $('prompts').hidden = !page; $('game').classList.toggle('keyed', !!page); if (!page) return;
+    const at = document.activeElement, near = page.contains(at) ? at : null, back = BACK[app.screen] && backButton();
+    for (const b of $('panel').querySelectorAll('[data-key]')) if (b !== back) delete b.dataset.key;
+    if (back) back.dataset.key = 'back';
+    const item = (art, text) => { const s = document.createElement('span'); s.append(...art, text); return s; }, cap = (text) => Object.assign(document.createElement('kbd'), { textContent: text }), key = (n) => [device === 'pad' ? pixelButton(padName(n, input.family)) : cap(KEYS[n])], sides = [cap('◀'), cap('▶')], out = [];
+    const typing = near?.tagName === 'INPUT' && near.type !== 'range', does = app.screen === 'pick' ? (near?.dataset.level ? null : choosing.foe ? 'Fight' : 'Choose') : app.screen === 'perkPick' ? 'Take it' : near?.closest('#keys') ? 'Change this control' : near?.type === 'range' || typing || app.screen === 'powers' ? null : 'Select';
+    if (listening) out.push(item([], tab === 'pad' ? 'Press a button on the controller' : 'Press a key'));
+    else {
+      if (app.screen === 'pick') { out.push(item(sides, near?.dataset.level ? 'Difficulty' : choosing.foe ? 'Rival' : 'Character')); if (choosing.foe) out.push(item([pixelCross()], near?.dataset.level ? 'Down for rivals' : 'Up for difficulty')); }
+      else { out.push(item([pixelCross()], 'Move')); if (near?.type === 'range') out.push(item(sides, 'Adjust')); if (near?.id === 'thisItem') out.push(item(sides, 'Browse')); }
+      if (does && near) out.push(item(key(0), does));
+      if (BACK[app.screen]) out.push(item(key(1), back?.textContent.trim() || (app.screen === 'perkPick' && $('perkCards').className !== 'colors' ? 'Save and quit' : 'Back')));
+      if (app.screen === 'title') out.push(item(key(3), 'Profile'));
+    }
+    const tip = document.createElement('em'); tip.textContent = near?.dataset.tip || ''; $('prompts').replaceChildren(...out, tip);
   }
   // Leaving one scene for another happens behind falling blocks. Moving between menus over the same scene does not.
   const swapTo = (change) => curtain.play(change);
@@ -115,28 +141,29 @@ export function createApp() {
     const was = mouseAt; mouseAt = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse' || !was || (was[0] === e.clientX && was[1] === e.clientY)) return;
     const b = e.target.closest('.menu button'); if (b && document.activeElement !== b) b.focus({ preventScroll: true });
   });
-  $('panel').addEventListener('focusin', (e) => { if (e.target.closest('.menu')) prompts(); });
+  $('panel').addEventListener('focusin', () => prompts());
   const seen = (el) => el.getClientRects().length > 0; // on screen. offsetParent would miss fixed ones, such as the profile button
   // Nobody should have to scroll on a wide screen: a page that is too tall is shrunk until it fits.
   function fit() {
     const el = app.screen && $(app.screen);
-    if (app.screen === 'result') { el.style.zoom = ''; for (let i = 0, z = 1; i < 4 && el.scrollHeight > el.clientHeight + 1; i++) el.style.zoom = z = Math.max(0.6, z * el.clientHeight / el.scrollHeight - 0.01); return; }
-    if (!el || el.classList.contains('menu') || app.screen === 'ladder' || app.screen === 'pick') return;
+    if (app.screen === 'result') { el.style.zoom = ''; for (let i = 0, z = 1; i < 9 && el.scrollHeight > el.clientHeight + 1; i++) el.style.zoom = z = Math.max(0.6, z * el.clientHeight / el.scrollHeight - 0.01); return; }
+    if (app.screen === 'pick') { const d = $('pickDemo'), p = $('panel'); d.style.height = ''; for (let i = 0; i < 3 && p.scrollHeight > p.clientHeight; i++) d.style.height = `${Math.max(70, d.offsetHeight - (p.scrollHeight - p.clientHeight) - 1)}px`; return; }
+    if (!el || el.classList.contains('menu') || app.screen === 'ladder') return;
     el.style.zoom = '';
     if (innerWidth < innerHeight) return;
     for (let i = 0, z = 1; i < 4; i++) { // narrower text wraps differently, so look again after each step
-      const over = el.getBoundingClientRect().height / ($('panel').clientHeight - 28);
+      const over = el.getBoundingClientRect().height / uiScale() / ($('panel').clientHeight - 28);
       if (over <= 1 || z <= 0.6) return;
       z = Math.max(0.6, z / over - 0.004); el.style.zoom = z;
     }
   }
   addEventListener('resize', fit);
   // On a controller the top face button opens the profile, and the button shows which one that is.
-  function topButton() { $('meTop').replaceChildren(...(device === 'pad' ? [pixelButton(padName(3, input.family))] : [])); quitButton(); }
+  function topButton() { $('meTop').replaceChildren(...(device === 'pad' ? [pixelButton(padName(3, input.family))] : device === 'keys' ? [Object.assign(document.createElement('kbd'), { textContent: KEYS[3] })] : [])); quitButton(); }
   // In the tutorial, holding the right face button for three seconds quits. The button fills up meanwhile.
   const HOLD = 3000;
   let heldFrom = 0;
-  function quitButton() { const b = $('coachQuit'); if (device === 'pad') b.replaceChildren('Hold ', pixelButton(padName(1, input.family)), ' to quit'); else b.textContent = 'Quit'; b.style.setProperty('--held', 0); heldFrom = 0; }
+  function quitButton() { const b = $('coachQuit'); if (device === 'pad') b.replaceChildren('Hold ', pixelButton(padName(1, input.family)), ' to quit'); else { b.textContent = 'Quit'; if (device === 'keys') b.prepend(Object.assign(document.createElement('kbd'), { textContent: 'Esc' })); } b.style.setProperty('--held', 0); heldFrom = 0; }
   function holdToQuit(down) {
     if (!down) heldFrom = 0; else heldFrom ||= performance.now();
     const f = down ? Math.min(1, (performance.now() - heldFrom) / HOLD) : 0; $('coachQuit').style.setProperty('--held', f);
@@ -164,7 +191,7 @@ export function createApp() {
   function paintPick() {
     const c = who(picker.id), a = abilityOf(c.id), s = $('pick').style; s.setProperty('--c', c.theme.frame[0]); s.setProperty('--e', c.theme.frame[1]);
     $('pickBio').textContent = `${c.animal}. ${c.bio}`; $('pickAbility').textContent = a ? a.name : 'None'; $('pickAbout').textContent = a ? (choosing.foe ? a.against : a.about) : 'He never needed one. The stones do as he says.'; $('pickDemo').hidden = !a;
-    [...$('pickRow').children].forEach((b, i) => b.setAttribute('aria-pressed', i === picker.at));
+    [...$('pickRow').children].forEach((b, i) => b.setAttribute('aria-pressed', i === picker.at)); if (app.screen === 'pick') fit(); // some descriptions are longer
     for (const b of all('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === level);
   }
   function turned() { audio.play('swap', {}); audio.speak(picker.id); paintPick(); if (!view.calm) $('pickCard').animate?.([{ transform: `translateX(${picker.dir * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'steps(6)' }); }
@@ -689,7 +716,7 @@ export function createApp() {
     if (d === device && (d !== 'pad' || family === input.family)) return;
     device = d; family = input.family; powerKey(); document.body.classList.toggle('pad', d === 'pad'); topButton();
     if (lesson && lesson.step.type !== 'watch') { $('coachSay').dataset.text = words(lesson.step.say); if ($('coachDo').textContent) $('coachDo').textContent = words(lesson.step.todo); }
-    prompts(); powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
+    prompts(); fit(); powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
   }
   addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true);
   addEventListener('keydown', () => using('keys'), true);
@@ -824,6 +851,7 @@ export function createApp() {
     if (!typing && !e.repeat && input.is('PAUSE', e.code) && (app.mode === 'play' || (app.mode === 'pause' && app.screen === 'pause'))) { e.preventDefault(); return togglePause(); }
     if ($('panel').hidden) return;
     if (e.code === 'Escape') return back();
+    if (e.code === 'KeyP' && app.screen === 'title' && !e.repeat) return $('toProfile').click();
     const d = { ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowUp: [0, -1], KeyD: [1, 0], KeyS: [0, 1], KeyA: [-1, 0], KeyW: [0, -1] }[e.code];
     if (!d || (typing && (d[0] || e.code.startsWith('Key'))) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); go(...d);

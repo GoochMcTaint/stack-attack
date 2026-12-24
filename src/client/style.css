@@ -197,7 +197,7 @@ dt,dd{margin:0}dd{text-align:right}
 #pickBio{margin:0 0 10px;color:#cfc6e4;line-height:1.1}
 #pickTag{display:inline-block;padding:1px 9px;margin-right:10px;color:var(--ink);background:#ffe14a;line-height:1.15;vertical-align:5px;animation:hot 1s steps(2) infinite}@keyframes hot{50%{background:#fff6dc}}
 #pickCard h3{display:inline-block;margin:0;color:var(--c);font-size:round(calc(42px*1.08),var(--px));line-height:1}
-#pickDemo{display:block;width:100%;height:clamp(96px,calc(23vh / var(--ui,1)),230px);margin:8px 0 10px;border:4px solid var(--e)}
+#pickDemo{display:block;width:100%;height:clamp(96px,calc(21vh / var(--ui,1)),230px);margin:8px 0 10px;border:4px solid var(--e)}
 #pickAbout{margin:0;min-height:2.3em;line-height:1.15}
 #pickRow{grid-column:2;display:flex;justify-content:center;gap:4px;margin-top:8px}
 #pickRow button{--b:var(--c);width:auto;flex:1 1 0;max-width:46px;min-height:0;margin:0;padding:2px 0 0;box-shadow:0 0 0 3px var(--ink);filter:brightness(.55)}#pickRow canvas{display:block;width:100%}
@@ -238,3 +238,22 @@ dt,dd{margin:0}dd{text-align:right}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 #game:has(#result:not([hidden])) #toast{left:14px;right:auto;top:14px;margin:0;max-width:44%}
 #coach#coach{top:5px;width:min(640px,calc(100% - 20px));padding:10px 18px 6px 14px}
+
+/* Keys on the buttons: how to go back, always; how to press the one you are on, while you are on it */
+#game.keyed #panel{bottom:calc(40px)}
+#panel:has(.menu:not([hidden])){bottom:0!important}
+#panel kbd,#coach kbd{padding:0 7px 1px;font:inherit;text-shadow:none;color:#1e1728;background:#e9e4f5;box-shadow:0 3px 0 #8d86a8}#meTop kbd{font-size:round(calc(20px*1.08),var(--px))}#toProfile:has(#meTop kbd){grid-template-columns:auto minmax(0,1fr) auto}#coachQuit kbd{margin-right:8px;font-size:.8em}
+.keyed #panel button[data-key=back],.keyed #panel :is(.big,#confirm,#fight,#ready,#runAgain,#endDone,#open,#quick,#wipe,#wipeNow,#update,#resetKeys,#resume,#pauseOptions,#pausePowers,#quit,#again,#toMenu,#backMenu):focus{background-image:var(--key-go);background-repeat:no-repeat;background-position:right 8px center;background-size:auto 26px;image-rendering:pixelated;padding-right:62px;padding-left:62px}
+.keyed #panel button[data-key=back],.keyed #panel button[data-key=back]:focus{background-image:var(--key-back)}
+.keyed:not(:has(body.pad)) #panel button{image-rendering:auto}
+.keyed #panel section.menu button[data-key=back],.keyed #panel section.menu button:not(#toProfile):focus{padding-left:0;padding-right:74px;background-position:right 6px center;background-size:auto 25px}
+.keyed #panel section.menu button:not(#toProfile):focus{background-image:none}
+.keyed #panel section.menu button:not(#toProfile):focus::before{right:-30px;background:var(--key-go) right 34px center/auto 25px no-repeat,linear-gradient(#ff7a4a 0 4px,#d8481f 0);image-rendering:pixelated}
+.keyed #panel section.menu button[data-key=back]:focus::before{background-image:var(--key-back),linear-gradient(#ff7a4a 0 4px,#d8481f 0)}
+.keyed #panel :is(#pickEnd,#ladderButtons,.row.two) button:is([data-key=back],:focus){padding-left:6px;padding-right:66px}.pad .keyed #panel :is(#pickEnd,#ladderButtons,.row.two) button:is([data-key=back],:focus){padding-right:42px}
+.keyed #panel #powerGrid button[data-key=back]{padding:0 4px 30px;background-position:center bottom 10px;background-size:auto 24px}
+#coachNext{background-image:var(--key-go);background-repeat:no-repeat;background-position:right 12px center;background-size:auto 26px}.pad #coachNext{image-rendering:pixelated}.touch #coachNext{background-image:none}
+body:not(.pad) #coachButtons{grid-template-columns:150px minmax(0,1fr)}body:not(.pad) #coach.play #coachButtons{grid-template-columns:150px}
+/* Profile: who you are on the left, what you can choose on the right */
+@media(min-width:700px){#panel section#profile:not([hidden]){width:min(820px,100%);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:6px 30px;align-items:center;padding:16px 24px 8px}#profile>.seg,#profile>[data-back]{grid-column:1/-1}#profile>[data-back]{margin-bottom:12px}#profile #tabMe,#profile #tabItems{grid-column:2}}
+#pickBio{font-size:round(calc(18px*1.08),var(--px))}

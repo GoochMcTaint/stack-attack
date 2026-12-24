@@ -84,12 +84,22 @@ export function pixelRank(metal) {
 // Face buttons of a controller, by the name padName gives them.
 const FACE = {
   Y: ['k...k', '.k.k.', '..k..', '..k..', '..k..'], X: ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'], Triangle: ['..k..', '.k.k.', '.k.k.', 'k...k', 'kkkkk'],
+  Cross: ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'], Square: ['kkkkk', 'k...k', 'k...k', 'k...k', 'kkkkk'],
   B: ['kkkk.', 'k...k', 'kkkk.', 'k...k', 'kkkk.'], A: ['.kkk.', 'k...k', 'kkkkk', 'k...k', 'k...k'], Circle: ['.kkk.', 'k...k', 'k...k', 'k...k', '.kkk.'],
 };
-const FACE_COLOR = { Y: ['#ffc93d', '#c98a10', '#ffe99a'], B: ['#ff7a62', '#b5361d', '#ffb3a0'], Circle: ['#ff9a8a', '#c2504a', '#ffc9c0'] };
+const FACE_COLOR = { A: ['#7ddb55', '#2f7d22', '#c6f5a8'], X: ['#5cc0ff', '#1f78b8', '#bfe6ff'], Cross: ['#9ec3ff', '#5a7fd0', '#dbe8ff'], Square: ['#ffb0dc', '#c2609a', '#ffd8ee'], Y: ['#ffc93d', '#c98a10', '#ffe99a'], B: ['#ff7a62', '#b5361d', '#ffb3a0'], Circle: ['#ff9a8a', '#c2504a', '#ffc9c0'] };
 export function pixelButton(name) {
   const p = new Pixels(13), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 13;
   p.part(oval(6, 6, 5, 5), FACE_COLOR[name] || ['#e9e4f5', '#a59dc4', '#ffffff']); p.stamp(4, 4, FACE[name] || FACE.Y, {});
   p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
+  return c;
+}
+
+// Up, down, left and right: the pad's cross.
+export function pixelCross() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 13;
+  const r = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
+  r(4, 0, 5, 13, INK); r(0, 4, 13, 5, INK); r(5, 1, 3, 11, '#e9e4f5'); r(1, 5, 11, 3, '#e9e4f5'); r(5, 11, 3, 1, '#a59dc4'); r(1, 7, 4, 1, '#a59dc4'); r(8, 7, 4, 1, '#a59dc4');
+  for (const [x, y] of [[6, 2], [6, 10], [2, 6], [10, 6]]) r(x, y, 1, 1, INK);
   return c;
 }
