@@ -11,6 +11,7 @@ const draw = (id) => ART[ACTIVE].DRAW[id];
 // wear: collectibles, as ids (see wardrobe.js) or as { paint(pixels, anchors), under } objects.
 const LAYER = ['clothes', 'eyewear', 'hats', 'accessories']; // drawn in this order
 const items = (wear) => wear.map((w) => (typeof w === 'string' ? WARDROBE[w] : w)).filter(Boolean).sort((a, b) => LAYER.indexOf(a.slot) - LAYER.indexOf(b.slot));
+const back = (p, id, wear, tall) => { const spots = ART[ACTIVE].ANCHORS[id]; if (spots) for (const w of items(wear)) w.behind?.(p, spots, tall); };
 function paint(p, id, mood, wear, tall) {
   const talk = mood === 'talk', spots = ART[ACTIVE].ANCHORS[id], on = spots ? items(wear) : []; // the boss wears nothing
   p.dress = () => { for (const w of on) if (w.under) w.paint(p, spots, tall); };
@@ -19,7 +20,7 @@ function paint(p, id, mood, wear, tall) {
   for (const w of on) if (!w.under) w.paint(p, spots, tall);
   return on;
 }
-export function pixelsFor(id, mood = 'normal', wear = []) { const p = new Pixels(SIZE, HEAD); paint(p, id, mood, wear, false); return p; }
+export function pixelsFor(id, mood = 'normal', wear = []) { const p = new Pixels(SIZE, HEAD); back(p, id, wear, false); paint(p, id, mood, wear, false); return p; }
 
 const cache = new Map();
 // SIZE wide, and SIZE tall under HEAD rows of headroom.
@@ -43,6 +44,7 @@ export const TALL = 58;
 export function walkerPixels(id, step = 0, mood = 'normal', wear = []) {
   const p = new Pixels(TALL, HEAD), { feet, arms, stone } = ART[ACTIVE].LIMBS[id];
   if (stone) { p.part(rect(7, 40, 11, 17), feet); p.part(rect(22, 40, 11, 17), feet); draw(id)(p, mood); return p; }
+  back(p, id, wear, true);
   const legs = ART[ACTIVE].ANCHORS[id] && items(wear).find((w) => w.legs)?.legs;
   // [foot forward, lift] for the far leg, then the near one
   const [far, near, swing] = [[[0, 0], [0, 0], 0], [[5, 0], [-5, 0], -4], [[1, 0], [0, 3], -1], [[-5, 0], [5, 0], 4], [[0, 3], [1, 0], 1]][step];

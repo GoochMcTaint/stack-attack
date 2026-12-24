@@ -14,7 +14,7 @@ test('every theme is complete, so changing ACTIVE is all it takes to switch', ()
       assert.equal(typeof art.DRAW[c.id], 'function', `${c.id} has no sprite`);
       assert.equal(typeof art.SCENES[c.theme.kind], 'function', `${c.id} has no scene`);
       assert.ok(art.LIMBS[c.id]?.feet, `${c.id} cannot stand on the path`);
-      if (c !== t.BOSS) assert.ok(art.ANCHORS[c.id], `${c.id} has no cosmetic anchors`);
+      if (c !== t.BOSS) { assert.ok(art.ANCHORS[c.id], `${c.id} has no cosmetic anchors`); const e = art.ENDINGS[c.id]; assert.ok(e?.title && e.text && e.back && e.front && e.at, `${c.id} has no ending`); }
     }
     assert.equal(typeof art.FOREGROUND, 'function'); assert.equal(typeof art.TITLE.paint, 'function'); assert.ok(art.TITLE.sky.length > 1);
     assert.equal(typeof art.PATH.far, 'function'); assert.ok(art.PATH.layers.every((l) => l.speed > 0 && typeof l.paint === 'function')); assert.equal(art.WALL.length, 4);

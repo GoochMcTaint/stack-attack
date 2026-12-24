@@ -35,7 +35,9 @@ Add a Non-Steam Game, Browse, and pick it. It opens fullscreen on a Deck; elsewh
 | `src/client/audio.js` | Synthesized sound effects and music; the songs are note lists at the top |
 | `src/themes/` | Everything that belongs to a theme: cast, sprites and backgrounds (see Themes below) |
 | `src/shared/lessons.js` | The tutorial: every line, board and goal, in order |
-| `src/shared/campaign.js` | Adventure mode: order of battles and difficulty curve |
+| `src/shared/campaign.js` | Story: order of battles and difficulty curve |
+| `src/shared/adventure.js` | Adventure: 12 random rounds, lives and difficulty curve |
+| `src/shared/perks.js` | Adventure perks: every line, tier and effect |
 | `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
 | `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
 | `src/client/title.js` | Title screen and VS splash |
@@ -82,8 +84,21 @@ The mouse also works on a keyboard setup: left click swaps, right click rotates.
 
 `matchScore` in `src/core/config.js`: 100 for three blocks, 200 for four and so on, times a chain
 multiplier (`CHAIN_MULT`: 1, 4, 12, 32, 80, 200, 500, 1000 ...). It never affects play.
-The bar and the flying points are in `src/client/score.js`. Adventure adds up the battles you win; best runs and best
+The bar and the flying points are in `src/client/score.js`. Story and Adventure add up the battles you win; best runs and best
 CPU wins are kept for each difficulty on the player's device.
+
+## Story and Adventure
+
+**Story** is a fixed climb: your seven rivals, then Mossgrin, with a victory scene for each character
+(`endings.js` in the theme folder). Lose as often as you like.
+
+**Adventure** is 12 rounds against random rivals with three lives. Every win offers three perks to choose from; Mossgrin
+can turn up from round 9. Giving up a round costs a life. Runs, and the perks on offer, are saved.
+
+There are 30 perks in 12 lines of two or three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
+the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board
+reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
+player only and are never used online.
 
 ## Debug overlay
 
@@ -124,10 +139,10 @@ Before a public launch it still needs real accounts, hosting with TLS (`wss://`)
 
 ## Themes
 
-A theme is a folder in `src/themes` with four files: `cast.js` (names, lines, stage colors), `art.js` (sprites and
+A theme is a folder in `src/themes` with five files: `cast.js` (names, lines, stage colors), `art.js` (sprites and
 cosmetic anchors, arms and legs), `blocks.js` (the four
-blocks and the stone) and `scenes.js` (stage backgrounds, foreground plants, the title screen, the adventure
-path and the Powers page wall). To add Desert or Arctic:
+blocks and the stone), `scenes.js` (stage backgrounds, foreground plants, the title screen, the path
+walked between battles and the Powers page wall) and `endings.js` (each character's Story victory scene). To add Desert or Arctic:
 
 1. Copy `src/themes/jungle` and redraw what is inside. Keep the same exports; give every character a new id.
 2. List it in `src/themes/index.js` and `src/themes/art.js`.
@@ -144,7 +159,8 @@ everybody. The boss has no anchors and wears nothing.
 Sprites have 12 rows of headroom (`HEAD`) for tall hats. To add an item: list its id, slot, name and `unlock` in `src/shared/items.js`, then draw it under the same id in
 `src/client/wardrobe.js`. It appears in the Collectibles tab, in every battle and to online opponents by itself. 
 
-Everything starts locked. `unlock` says what earns an item: beating enemies, finishing Adventure (as someone, on a
-difficulty, without a loss, or with several characters), a chain, a combo, a score, or the tutorial. The choices are listed
+Everything starts locked. `unlock` says what earns an item: beating enemies, finishing Story (as someone, on a
+difficulty, without a loss, or with several characters), a chain, a combo, a score, a winning streak, power-ups used, a
+fast win, a comeback, or the tutorial. The choices are listed
 at the top of `items.js`, and the text players see is written from them. Progress is counted in `src/shared/unlocks.js` and
 kept on the player's device; an item once earned stays earned.

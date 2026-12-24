@@ -52,7 +52,7 @@ input:not([type=range]){width:100%;height:46px;margin:0 0 14px;padding:0 12px;fo
 #lobbies canvas{width:40px;display:block}
 #bigCode{font-size:84px;line-height:1;color:var(--leaf);margin:6px 0 14px}
 /* Powers: a boss-select style grid on a tiled wall */
-#panel section#powers,#panel section#ladder{width:100%;border:0;background:none;box-shadow:none;clip-path:none}
+#panel section#powers,#panel section#ladder,#panel section#perkPick{width:100%;border:0;background:none;box-shadow:none;clip-path:none}
 #panel section#powers{width:min(980px,100%);padding:6px;color:#eafff4;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px 34px;align-items:start;text-align:left}
 #powers h2,#powerHow{grid-column:1/-1;margin:0;text-align:center;color:#fff6dc;text-shadow:0 4px 0 #06282a}
 #powers h2{font-size:52px}#powerHow{font-size:21px;text-shadow:0 2px 0 #06282a}
@@ -96,12 +96,24 @@ input:not([type=range]){width:100%;height:46px;margin:0 0 14px;padding:0 12px;fo
 #toast b{width:100%;text-align:center;font-weight:400;font-size:26px;line-height:1;color:#ffe788}#toast span{display:flex;align-items:center;gap:6px}#toast canvas{width:57px;height:57px;background:#fffaf0;border:3px solid var(--edge)}
 @keyframes drop{from{transform:translateY(-120%)}}
 button:disabled{filter:grayscale(1) opacity(.45);cursor:default}
-/* Adventure: text and buttons over the path */
+/* Story and Adventure: text and buttons over the path */
 #panel section#ladder{height:100%;margin:0 auto;padding:10px 0;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
 #meet{color:#fff6dc;text-shadow:-3px 0 0 #1e1728,3px 0 0 #1e1728,0 -3px 0 #1e1728,0 3px 0 #1e1728,-3px -3px 0 #1e1728,3px -3px 0 #1e1728,-3px 3px 0 #1e1728,3px 3px 0 #1e1728,0 6px 0 #1e1728}
 #meet h2{margin:0 0 8px;font-size:52px;color:#ffe788}#meet p{margin:0;font-size:24px;visibility:hidden}#meet #rivalName{font-size:34px}#meet.met p{visibility:visible}
 #run{margin-top:auto;margin-bottom:16px;padding:6px 16px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px;align-items:baseline;background:#1e1728;border:4px solid var(--edge);color:#fff6dc;font-size:20px}#run b{font-size:30px;font-weight:400;color:#ffe788}
 #ladderButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(560px,100%)}
+/* Adventure perks */
+.perks{display:flex;flex-wrap:wrap;gap:6px}.perks span{position:relative;display:block}.perks canvas{width:46px;height:48px;display:block}
+.perks i{position:absolute;right:-3px;bottom:-3px;min-width:18px;padding:1px 3px 0;font-style:normal;font-size:17px;line-height:1;text-align:center;color:#3b2404;background:#ffc93d;border:2px solid var(--ink)}
+#runPerks{justify-content:center;margin-top:14px}#runPerks:empty{display:none}#runLives{display:flex;gap:4px;align-self:center}#runLives canvas{width:28px;height:24px}#runLives:empty{display:none}
+#panel section#perkPick{width:min(960px,100%);padding:6px;color:#fff6dc}
+#perkPick h2{font-size:52px;color:#fff6dc;text-shadow:0 4px 0 #06282a}#perkPick p{font-size:22px;text-shadow:0 2px 0 #06282a}
+#perkCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding:8px 10px}
+#perkCards button{--b:var(--cream);--d:#c9a95c;margin:0;width:100%;min-height:330px;padding:18px 16px;display:grid;grid-template-rows:auto auto auto 1fr;justify-items:center;align-content:start;gap:10px;color:var(--text)}
+#perkCards canvas{width:115px;height:120px}#perkCards b{font-weight:400;font-size:30px}#perkCards p{margin:0;font-size:21px;line-height:1.2;text-shadow:none}
+#perkCards em{font-style:normal;font-size:19px;line-height:1;padding:4px 9px 3px;color:#fff;background:#2c7a2a}#perkCards em.up{background:var(--red)}
+#panel section#perkPick button:focus-visible,.pad #panel section#perkPick button:focus{outline:6px solid #ff9a2e;outline-offset:6px}
+#runStand{display:grid;grid-template-columns:144px minmax(0,1fr);gap:20px;align-items:center;text-align:left;margin-bottom:18px}#runHero{width:144px;height:234px}#runStand h3{margin-top:0}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
 #keys.pad div{grid-template-columns:minmax(0,1fr) 132px}
 .pad button:focus{outline:4px solid #fff;outline-offset:4px}.pad #panel section:not(.bare) :is(button,input):focus{outline:4px solid #2b8fe0;outline-offset:4px}.pad #panel #ladder button:focus{outline-color:#fff}.pad #panel #powerGrid button:focus{outline:none}
@@ -128,7 +140,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:24px;background:var(--red)
 #keys button{--b:#ecdcae;--d:#c9a95c;min-height:36px;margin:4px 4px 8px;padding:2px;font-size:20px;color:var(--text);box-shadow:-4px 0 0 var(--b),4px 0 0 var(--b),0 -4px 0 var(--b),0 4px 0 var(--d)}
 #keys button.wait{--b:var(--red);color:#fff}
 #keyHint{min-height:26px;margin:0 0 6px}
-#endArt{width:100%;display:block;margin-bottom:14px}
+#endArt{width:100%;display:block;margin-bottom:14px}#endHow{color:#6b5a2c;font-size:19px}
 dl{margin:8px 0 16px;display:grid;gap:4px;text-align:left}
 dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:3px dotted #d9c48d;padding-bottom:3px}
 dt,dd{margin:0}dd{text-align:right}
@@ -138,9 +150,11 @@ dt,dd{margin:0}dd{text-align:right}
 #panel section#powers{grid-template-columns:minmax(0,1fr);gap:14px;padding:0}#powers h2{font-size:40px}#powerGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:0 6px}#powerGrid button{height:104px}#powerGrid canvas{width:46px;height:48px;margin-top:-18px}#powerGrid button>span{font-size:15px;left:6px;right:6px}#powerGrid #powersBack{font-size:24px}
 #powerFrame{height:122px}#powerArt{width:92px;height:96px}#powerInfo>div:last-child{min-height:172px;padding:10px 14px}#powerAbout{font-size:20px}#powerHow{font-size:19px}#powerInfo{gap:10px}
 #ladderButtons{grid-template-columns:minmax(0,1fr);gap:0;width:min(300px,100%)}#meet h2{font-size:44px}#meet p{font-size:22px}#meet #rivalName{font-size:30px}
-#panel section.bare{top:40%}}
+#panel section.bare{top:40%}
+#perkPick h2{font-size:40px;margin-bottom:6px}#perkPick p{font-size:19px;margin-bottom:8px}#perkCards{grid-template-columns:minmax(0,1fr);gap:20px}#perkCards button{min-height:0;grid-template-columns:69px minmax(0,1fr);grid-template-rows:auto auto auto;gap:2px 14px;justify-items:start;text-align:left;padding:10px 12px 12px}#perkCards canvas{width:69px;height:72px;grid-row:1/4;align-self:center}#perkCards b{font-size:26px}#perkCards em{font-size:17px}#perkCards p{font-size:19px;margin:2px 0 0}
+#run{margin-bottom:10px;padding:3px 14px}#runStand{grid-template-columns:96px minmax(0,1fr);gap:14px}#runHero{width:96px;height:156px}.perks canvas{width:35px;height:36px}}
 @media(max-height:720px) and (min-width:700px){#panel section.bare{top:42%}button.big{min-height:42px;font-size:28px;margin-bottom:18px}}
-@media(max-height:480px) and (orientation:landscape){#meet h2{font-size:30px;margin:0}#meet #rivalName{font-size:22px}#meet #rivalBio{display:none}#panel section#ladder{padding:0}
+@media(max-height:480px) and (orientation:landscape){#meet h2{font-size:30px;margin:0}#meet #rivalName{font-size:22px}#meet #rivalBio{display:none}#panel section#ladder{padding:0}#runPerks{display:none}#run{position:absolute;left:14px;top:12px;margin:0;flex-direction:column;align-items:center;padding:4px 10px}#run b{font-size:23px}#runBest{display:none}#runHero{width:96px;height:156px}#runEnd h2{margin:0}#perkPick h2{font-size:30px;margin:0}#perkPick #perkNote{margin:0}#perkCards button{min-height:0;gap:4px;padding:8px}#perkCards canvas{width:46px;height:48px}#perkCards b{font-size:23px}#perkCards p{font-size:18px}
 #panel section.bare{top:0;margin:auto 5% auto auto;width:36%;padding:0}#panel section#title{margin-right:2%;width:min(330px,42%);padding-right:120px}#toProfile{left:auto;right:0;width:108px;padding:4px}#toProfile canvas{width:96px;height:156px}#toProfile b{font-size:20px}#toProfile small{font-size:17px}button.big{min-height:36px;font-size:25px;margin-bottom:17px}
 #coach{left:auto;right:8px;top:8px;transform:none;width:min(300px,38%);grid-template-columns:minmax(0,1fr)}#coachFace{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

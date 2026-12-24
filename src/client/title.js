@@ -125,11 +125,12 @@ export class MenuArt {
     const half = (flip) => { g.beginPath(); if (tall) { g.moveTo(0, flip ? H : 0); g.lineTo(W, flip ? H : 0); g.lineTo(W, H * 0.44); g.lineTo(0, H * 0.56); } else { g.moveTo(flip ? W : 0, 0); g.lineTo(flip ? W : 0, H); g.lineTo(W * 0.44, H); g.lineTo(W * 0.56, 0); } g.closePath(); };
     // On a phone the rival is above; on a wide screen, to the right.
     const sides = tall ? [[right, names[1], false, W * 0.6, H * 0.45, -1], [left, names[0], true, W * 0.38, H * 0.93, 1]] : [[left, names[0], false, W * 0.25, H * 0.86, 1], [right, names[1], true, W * 0.75, H * 0.86, -1]];
+    if (this.halves?.size > 6) this.halves.clear(); // before either half is looked up
     for (const [id, , flip] of sides) {
       this.backdrop(id, who(id).theme);
       this.halves ||= new Map();
       const key = `${id}${flip}${v.canvas.width}x${v.canvas.height}`;
-      if (!this.halves.has(key)) { if (this.halves.size > 6) this.halves.clear(); const c = document.createElement('canvas'); c.width = v.canvas.width; c.height = v.canvas.height; c.getContext('2d').drawImage(v.canvas, 0, 0); this.halves.set(key, c); }
+      if (!this.halves.has(key)) { const c = document.createElement('canvas'); c.width = v.canvas.width; c.height = v.canvas.height; c.getContext('2d').drawImage(v.canvas, 0, 0); this.halves.set(key, c); }
     }
     for (const [id, , flip, x, y, face] of sides) {
       g.save(); half(flip); g.clip(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.halves.get(`${id}${flip}${v.canvas.width}x${v.canvas.height}`), 0, 0); g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);

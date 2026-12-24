@@ -5,6 +5,8 @@ import { OnlineClient } from '../net/client.js';
 import { RoomClient, findRoom } from '../net/room.js';
 import { PLAYABLE, BOSS, who, isPlayable } from '../shared/roster.js';
 import { battle, rivals, STAGES } from '../shared/campaign.js';
+import { newRun, cleanRun, roundBattle, roundDone, takePerk, ROUNDS, LIVES } from '../shared/adventure.js';
+import { LINES, perkName, perkText } from '../shared/perks.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
 import { Audio, soundEvents } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
@@ -13,10 +15,11 @@ import { MenuArt } from './title.js';
 import { drawCharacter, sprite, walker } from './characters.js';
 import { itemIcon } from './wardrobe.js';
 import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
-import { cleanProgress, battleDone, adventureDone, toward, describe, claim } from '../shared/unlocks.js';
+import { cleanProgress, battleDone, storyDone, toward, describe, claim } from '../shared/unlocks.js';
 import { HEAD } from './pixels.js';
 import { POWER_LOOK } from './sprites.js';
-import { pixelPower } from './icons.js';
+import { pixelPower, pixelPerk } from './icons.js';
+import { endingOf, paintEnding } from './ending.js';
 import { SERVER_URL } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,15 +42,16 @@ export function createApp() {
   };
   input.enabled = () => app.mode === 'play' || app.mode === 'online' || app.mode === 'tutorial';
   let hero = load('hero', 'pip'), rival = load('rival', 'jinx'), level = load('level', 'medium');
-  if (!isPlayable(hero)) hero = 'pip'; // who is playing: the profile's animal, or the one an adventure was started with
+  if (!isPlayable(hero)) hero = 'pip'; // who is playing: the profile's animal, or the one a story or adventure was started with
   const progress = cleanProgress(load('progress', null)), owned = (id) => progress.got.includes(id); // see src/shared/unlocks.js
   let mine = hero, wear = cleanWear(load('wear', [])).filter(owned);
   if (!who(rival) || rival === BOSS.id) rival = 'jinx';
   if (!['easy', 'medium', 'hard'].includes(level)) level = 'medium';
-  // High scores on this device: a whole adventure run, and a single CPU battle, for each difficulty.
-  const best = { runs: {}, cpu: {}, ...load('best', {}) };
+  // High scores on this device, for each difficulty: a whole Story (runs), a whole Adventure, and a single CPU battle.
+  const best = { runs: {}, adventure: {}, cpu: {}, ...load('best', {}) };
   function record(table, key, score) { const old = best[table][key] || 0; if (score <= old) return false; best[table][key] = score; save('best', best); return true; }
-  let kind = null; // campaign, cpu, player
+  let kind = null; // campaign (Story), run (Adventure), cpu, player
+  let run = null, setup = 'campaign'; // run: the Adventure being played, see src/shared/adventure.js. setup: which of the two the menus are for
   let campaign = null, current = null; // current: { rival, skill, level, boost, boss }
   let journey = null, walkedTo = ''; // the walk to the next rival, and the last one finished
   let shownAt = 0, device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // device: what the player last used
@@ -55,7 +59,7 @@ export function createApp() {
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(load('campaign', null) ? 'adventureMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), adventureMenu: () => show('modes'), lobby: () => { hangUp(); show('quickMenu'); },
+    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(savedGame() ? 'saveMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), perkPick: () => toTitle(), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
     options: () => show(optionsFrom), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
 
@@ -133,8 +137,8 @@ export function createApp() {
     $('wearing').append(document.createElement('br'), `Collected ${progress.got.length} of ${ITEMS.length}`); $('profile').classList.toggle('items', page !== 'me');
     $('tabMe').hidden = page !== 'me'; $('tabItems').hidden = page === 'me';
     for (const b of $('myCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine);
-    const runs = ['easy', 'medium', 'hard'].filter((d) => best.runs[d]).map((d) => `${title(d)} ${points(best.runs[d])}`);
-    $('myBest').textContent = runs.length ? `Best adventures: ${runs.join(', ')}` : 'No adventure scores yet.';
+    const tops = [['Story', 'runs'], ['Adventure', 'adventure']].flatMap(([name, key]) => { const list = ['easy', 'medium', 'hard'].filter((d) => best[key][d]).map((d) => `${title(d)} ${points(best[key][d])}`); return list.length ? [`Best ${name}: ${list.join(', ')}`] : []; });
+    $('myBest').replaceChildren(...(tops.length ? tops : ['No Story or Adventure scores yet.']).flatMap((s, i) => (i ? [document.createElement('br'), s] : [s])));
     for (const b of $('slots').children) b.setAttribute('aria-pressed', b.dataset.slot === slot);
     const list = shelf(), item = list[at], locked = !!item && !owned(item.id), g = $('itemArt').getContext('2d'), empty = list.length < 2;
     g.clearRect(0, 0, 38, 38); if (item) { g.globalAlpha = locked ? 0.55 : 1; g.drawImage(icons38[item.id], 0, 0); g.globalAlpha = 1; }
@@ -149,10 +153,10 @@ export function createApp() {
   $('slots').replaceChildren(...SLOTS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.slot = id; b.textContent = name; b.onclick = () => { slot = id; at = wornAt(); paintProfile(); }; return b; }));
   $('prevItem').onclick = () => browse(-1); $('nextItem').onclick = $('thisItem').onclick = () => browse(1);
   for (const b of all('[data-tab]')) b.onclick = () => { page = b.dataset.tab; at = wornAt(); paintProfile(); };
-  function drawModel(now, id = 'model') {
-    const g = $(id).getContext('2d'), c = who(mine).theme, happy = now - cheer < 900, hop = happy && !view.calm ? Math.round(Math.abs(Math.sin((now - cheer) / 900 * Math.PI * 3)) * 5) : 0, bob = view.calm || happy ? 0 : Math.floor(now / 480) % 2;
+  function drawModel(now, id = 'model', animal = mine) {
+    const g = $(id).getContext('2d'), c = who(animal).theme, happy = now - cheer < 900, hop = happy && !view.calm ? Math.round(Math.abs(Math.sin((now - cheer) / 900 * Math.PI * 3)) * 5) : 0, bob = view.calm || happy ? 0 : Math.floor(now / 480) % 2;
     g.clearRect(0, 0, 48, 78); g.fillStyle = c.frame[1]; g.fillRect(4, 72, 40, 6); g.fillStyle = c.frame[0]; g.fillRect(4, 71, 40, 4); g.fillStyle = '#00000030'; g.fillRect(12, 71, 24, 2);
-    g.drawImage(walker(mine, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', trying()), 4, 3 - hop - bob);
+    g.drawImage(walker(animal, 0, happy ? 'happy' : now % 3400 < 130 ? 'blink' : 'normal', trying()), 4, 3 - hop - bob);
   }
   $('toProfile').onclick = () => { page = 'me'; $('myName').value = myName(); paintProfile(); show('profile'); };
   $('myName').onchange = () => { const n = $('myName').value.trim(); save('name', n); $('myName').value = myName(); };
@@ -160,20 +164,74 @@ export function createApp() {
   function copy(src, skip = 0) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height - skip; c.getContext('2d').drawImage(src, 0, -skip); return c; } // skip: rows left off the top
 
   $('confirm').onclick = () => startBattle({ rival, skill: { easy: 0, medium: 0.5, hard: 1 }[level], level: { easy: 0, medium: 1, hard: 2 }[level], boost: 0, difficulty: level }, `${title(level)} CPU`);
-  for (const b of all('[data-start]')) b.onclick = () => { kind = 'campaign'; hero = mine; campaign = { hero, level: b.dataset.start, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); ladder(); };
+  for (const b of all('[data-start]')) b.onclick = () => {
+    hero = mine;
+    if (setup === 'run') { run = newRun(hero, b.dataset.start, seed()); save('adventure', run); return path(); }
+    campaign = { hero, level: b.dataset.start, stage: 0, tries: 0, score: 0 }; save('campaign', campaign); ladder();
+  };
 
-  // ---- campaign ----------------------------------------------------------
-  function ladder() {
-    app.mode = 'menu'; app.match = null; hero = campaign.hero; kind = 'campaign'; audio.setSong('menu', 0);
-    const s = campaign.stage, rival = rivals(hero)[s], c = who(rival), key = `${hero}${s}`;
-    $('ladderText').textContent = s === STAGES - 1 ? 'Final battle' : `Battle ${s + 1} of ${STAGES}`;
+  // ---- Story and Adventure: walking to the next battle -------------------
+  const savedGame = () => (setup === 'run' ? cleanRun(load('adventure', null)) : load('campaign', null));
+  function meet({ heading, rival, key, score, table, level }) {
+    app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
+    const c = who(rival);
+    $('ladderText').textContent = heading;
     $('rivalName').textContent = `${c.name}, ${c.animal.toLowerCase()}`; $('rivalBio').textContent = c.bio;
     // Coming back to the same rival, after a loss or a break, there is nothing left to walk.
     journey = { hero, rival, wear, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
-    $('runScore').textContent = `Score ${points(campaign.score || 0)}`; $('runBest').textContent = best.runs[campaign.level] ? `Best on ${title(campaign.level)} ${points(best.runs[campaign.level])}` : '';
+    $('runScore').textContent = `Score ${points(score)}`; $('runBest').textContent = best[table][level] > score ? `Best on ${title(level)} ${points(best[table][level])}` : '';
+    $('runLives').replaceChildren(...(kind === 'run' ? hearts(run.lives) : [])); $('runPerks').replaceChildren(...(kind === 'run' ? perkChips() : []));
     walkedTo = key; $('meet').classList.toggle('met', journey.met);
     show('ladder'); $('fight').focus({ preventScroll: true });
   }
+  function ladder() {
+    kind = 'campaign'; hero = campaign.hero;
+    const s = campaign.stage;
+    meet({ heading: s === STAGES - 1 ? 'Final battle' : `Battle ${s + 1} of ${STAGES}`, rival: rivals(hero)[s], key: `${hero}${s}`, score: campaign.score || 0, table: 'runs', level: campaign.level });
+  }
+  function path() {
+    kind = 'run'; hero = run.hero;
+    if (run.offer) return pickPerk();
+    meet({ heading: roundName(), rival: run.rivals[run.round], key: `run${run.seed}${run.round}`, score: run.score, table: 'adventure', level: run.level });
+  }
+  const roundName = () => (run.round === ROUNDS - 1 ? 'Final round' : `Round ${run.round + 1} of ${ROUNDS}`);
+  const HEART = ['.kkk...kkk..', 'krrrk.krrrk.', 'krwrrkrrrdrk', 'krrrrrrrrdrk', '.krrrrrrddk.', '..krrrrddk..', '...krrddk...', '....kddk....', '.....kk.....'];
+  function hearts(n) {
+    return Array.from({ length: LIVES }, (_, i) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), key = i < n ? { k: '#1e1728', r: '#ff4a3a', d: '#b3202a', w: '#ffffff' } : { k: '#6b6488', r: '#3b3550', d: '#3b3550', w: '#3b3550' };
+      c.width = 12; c.height = 9; HEART.forEach((r, y) => [...r].forEach((k, x) => { if (k !== '.') { g.fillStyle = key[k]; g.fillRect(x, y, 1, 1); } }));
+      if (!i) { c.role = 'img'; c.ariaLabel = `${n} of ${LIVES} lives left`; } return c;
+    });
+  }
+  // Every perk owned, with its tier.
+  const perkArt = Object.fromEntries(LINES.map((l) => [l.id, pixelPerk(l.id)]));
+  const perkChips = () => LINES.filter((l) => run.perks[l.id]).map((l) => {
+    const s = document.createElement('span'), t = run.perks[l.id], n = document.createElement('i'); n.textContent = t; n.ariaHidden = 'true';
+    s.title = s.ariaLabel = `${perkName(l.id, t)}: ${perkText(l.id, t)}`; s.role = 'img'; s.append(copy(perkArt[l.id]), n); return s;
+  });
+  function pickPerk() {
+    $('toast').hidden = true;
+    app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
+    $('perkNote').textContent = `Round ${run.round} won, ${ROUNDS - run.round} to go. ${run.lives === 1 ? 'Last life.' : `${run.lives} lives left.`} A perk lasts for the whole run.`;
+    $('perkCards').replaceChildren(...run.offer.map((id) => {
+      const b = document.createElement('button'), t = (run.perks[id] || 0) + 1, name = document.createElement('b'), tag = document.createElement('em'), about = document.createElement('p');
+      b.type = 'button'; name.textContent = perkName(id, t); tag.textContent = t > 1 ? 'Upgrade' : 'New'; tag.className = t > 1 ? 'up' : ''; about.textContent = perkText(id, t);
+      b.append(copy(perkArt[id]), name, tag, about);
+      b.onclick = () => { if (performance.now() - shownAt < 350 || !takePerk(run, id)) return; save('adventure', run); audio.play('bank', { chain: t + 1 }); path(); };
+      return b;
+    }));
+    show('perkPick');
+  }
+  function runOver(won) {
+    app.mode = 'over'; app.match = null; save('adventure', null); cheer = 0;
+    $('runVerdict').textContent = won ? 'All 12 rounds won!' : 'The run is over'; $('runFinal').textContent = `Score ${points(run.score)}${runBest ? ', a new best' : ''}`;
+    const lost = LIVES - run.lives, n = run.round;
+    $('runText').textContent = won ? `${who(hero).name} beat every rival on ${title(run.level)}${lost ? ` with ${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : ' without losing a life'}.` : `${who(hero).name} won ${n} of ${ROUNDS} rounds on ${title(run.level)}. ${who(run.rivals[n]).name} had the last word.`;
+    $('runOwned').replaceChildren(...perkChips()); $('runHero').dataset.won = won ? 'yes' : '';
+    audio.setSong('menu', 0); show('runEnd');
+  }
+  $('runAgain').onclick = () => { setup = 'run'; show('levelMenu'); }; $('runDone').onclick = toTitle;
+
   function walk(now) {
     const was = journey.steps, r = art.journey(journey, (now - journey.at) / 1000);
     if (r.steps !== was && !r.met && !view.calm) audio.play('step', { i: r.steps });
@@ -181,6 +239,7 @@ export function createApp() {
     if (r.met && !journey.met) { journey.met = true; $('meet').classList.add('met'); audio.play('meet'); }
   }
   $('fight').onclick = () => {
+    if (kind === 'run') return startBattle(roundBattle(run), roundName());
     const b = battle(campaign.hero, campaign.level, campaign.stage);
     startBattle(b, b.boss ? 'Final battle' : `Battle ${campaign.stage + 1} of ${STAGES}`);
   };
@@ -205,7 +264,7 @@ export function createApp() {
     input.clear(); view.reset(); audio.setSong(null); dangerFor = 0; overAt = 0; serverResult = null;
   }
   function togglePause() {
-    if (app.mode === 'play') { app.mode = 'pause'; show('pause'); }
+    if (app.mode === 'play') { app.mode = 'pause'; $('quit').textContent = kind === 'run' ? 'Give up (lose a life)' : 'Quit match'; show('pause'); }
     else if (app.mode === 'pause') { app.mode = 'play'; input.clear(); show(null); }
   }
 
@@ -307,43 +366,49 @@ export function createApp() {
       if (serverResult.reason !== 'topout') detail = won ? 'Your opponent left.' : 'You were disconnected.';
       if (serverResult.rated) detail += ` Rating ${serverResult.rating} (${serverResult.change >= 0 ? '+' : ''}${serverResult.change}).`;
     }
-    if (app.mode === 'play') battleDone(progress, { won, rival: current.rival, level: kind === 'campaign' ? campaign.level : current.difficulty, stats: app.match.boards[app.side].stats });
+    if (app.mode === 'play') battleDone(progress, { won, rival: current.rival, level: kind === 'campaign' ? campaign.level : kind === 'run' ? run.level : current.difficulty, stats: app.match.boards[app.side].stats, seconds: app.match.clock / TICKS_PER_SECOND });
     if (kind === 'campaign' && app.mode === 'play') {
       if (won) { // only battles you win count, so losing on purpose gains nothing
         campaign.score = (campaign.score || 0) + app.match.boards[app.side].stats.score;
         runBest = record('runs', campaign.level, campaign.score);
         campaign.stage++;
-        if (campaign.stage >= STAGES) { save('campaign', null); adventureDone(progress, { hero, level: campaign.level, flawless: !campaign.tries }); earned(); return ending(); }
+        if (campaign.stage >= STAGES) { save('campaign', null); storyDone(progress, { hero, level: campaign.level, flawless: !campaign.tries }); earned(); return ending(); }
         detail = `${them} is out. ${campaign.stage === STAGES - 1 ? 'Something heavy is moving behind the trees.' : `${who(rivals(hero)[campaign.stage]).name} is next.`}`;
       } else campaign.tries++;
       save('campaign', campaign);
     }
+    let end = null;
+    if (kind === 'run' && app.mode === 'play') {
+      end = roundDone(run, won, app.match.boards[app.side].stats.score);
+      if (won) { runBest = record('adventure', run.level, run.score); detail = end === 'perk' ? `${them} is out. ${ROUNDS - run.round} to go.` : `${them} is out, and that was the last one.`; }
+      else detail += end === 'over' ? ' That was your last life.' : ` ${run.lives === 1 ? '1 life' : `${run.lives} lives`} left.`;
+      save('adventure', end === 'won' || end === 'over' ? null : run);
+    }
     if (app.mode === 'play') earned();
-    finish(w === 'draw' ? 'Draw' : won ? 'You win' : 'You lose', detail, won);
+    finish(w === 'draw' ? 'Draw' : won ? 'You win' : 'You lose', detail, won, end);
   }
-  function finish(verdict, detail, won) {
+  function finish(verdict, detail, won, end) { // end: what an Adventure does next
     const m = app.match, me = m.boards[app.side].stats, wasOnline = app.mode === 'online';
     app.mode = 'over';
     $('verdict').textContent = verdict; $('detail').textContent = detail;
     const extra = [];
-    if (kind === 'campaign' && !wasOnline) extra.push(['Run score', points(campaign.score || 0) + (runBest ? ', new best' : '')]);
+    if (kind === 'campaign' && !wasOnline) extra.push(['Story score', points(campaign.score || 0) + (runBest ? ', new best' : '')]);
+    if (kind === 'run' && !wasOnline) extra.push(['Run score', points(run.score) + (runBest ? ', new best' : '')]);
     if (kind === 'cpu' && !wasOnline) { const fresh = won && record('cpu', current.level, me.score); extra.push([`Best win on ${title(level)}`, points(best.cpu[current.level] || 0) + (fresh ? ', new best' : '')]); }
     $('stats').innerHTML = [['Score', points(me.score)], ...extra, ['Time', mmss(Math.floor(m.clock / 60))], ['Blocks cleared', me.cleared], ['Biggest combo', me.bestCombo], ['Longest chain', me.bestChain], ['Stone sent', `${me.sent} blocks`]]
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
       : kind === 'campaign' ? (won ? ['Next battle', 'Save and quit', ladder, toTitle] : ['Try again', 'Back to the path', () => $('fight').onclick(), ladder])
-        : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
+        : kind === 'run' ? { perk: ['Choose a perk', 'Save and quit', path, toTitle], retry: ['Try again', 'Back to the path', () => $('fight').onclick(), path], won: ['Continue', 'Back to title', () => runOver(true), toTitle], over: ['Continue', 'Back to title', () => runOver(false), toTitle] }[end]
+          : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
     $('again').textContent = a; $('toMenu').textContent = b; $('again').onclick = go; $('toMenu').onclick = leave;
     show('result');
   }
   function ending() {
-    app.mode = 'over';
-    const g = $('endArt').getContext('2d'), order = PLAYABLE.filter((c) => c.id !== hero);
-    const sky = g.createLinearGradient(0, 0, 0, 360); sky.addColorStop(0, '#0b5f78'); sky.addColorStop(1, '#ffc56e'); g.fillStyle = sky; g.fillRect(0, 0, 720, 360);
-    drawCharacter(g, BOSS.id, 'sad', 360, 350, 320);
-    order.forEach((c, i) => drawCharacter(g, c.id, 'happy', 72 + i * 96, 360 + (i % 2) * 16, 160, { flip: i > 3 }));
-    drawCharacter(g, hero, 'happy', 360, 360, 240, { wear });
-    $('endText').textContent = `${who(hero).name} beat all seven rivals and ${BOSS.name} on ${title(campaign.level)}. ${campaign.tries ? `It took ${campaign.tries} extra ${campaign.tries === 1 ? 'try' : 'tries'}.` : 'Not one battle was lost.'}`;
+    app.mode = 'over'; app.match = null;
+    const e = endingOf(hero);
+    $('endTitle').textContent = e.title; $('endText').textContent = e.text;
+    $('endHow').textContent = `${who(hero).name} beat all seven rivals and ${BOSS.name} on ${title(campaign.level)}. ${campaign.tries ? `It took ${campaign.tries} extra ${campaign.tries === 1 ? 'try' : 'tries'}.` : 'Not one battle was lost.'}`;
     $('endScore').textContent = `Final score ${points(campaign.score)}${runBest ? ', a new best' : ''}`;
     audio.setSong('menu', 0); show('ending');
   }
@@ -499,17 +564,26 @@ export function createApp() {
   $('start').onclick = () => show('modes');
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
-  for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: chooseRival, campaign: () => show('levelMenu'), player: () => { kind = 'player'; hero = mine; lobby(); } })[b.dataset.mode]();
+  for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: chooseRival, player: () => { kind = 'player'; hero = mine; lobby(); } })[b.dataset.mode]();
   $('quickPlay').onclick = () => show('quickMenu');
-  $('adventure').onclick = () => { if (load('campaign', null)) show('adventureMenu'); else show('levelMenu'); };
-  $('resumeCampaign').onclick = () => { campaign = load('campaign', null); ladder(); };
+  const open = (what) => () => { setup = what; show(savedGame() ? 'saveMenu' : 'levelMenu'); };
+  $('story').onclick = open('campaign'); $('adventure').onclick = open('run');
+  $('newSave').onclick = () => show('levelMenu');
+  $('resumeSave').onclick = () => { if (setup === 'run') { run = savedGame(); path(); } else { campaign = savedGame(); ladder(); } };
   for (const b of all('[data-back]')) b.onclick = back;
   for (const b of all('[data-level]')) b.onclick = () => { level = b.dataset.level; save('level', level); paintChoice(); };
   $('resume').onclick = togglePause;
   $('pauseOptions').onclick = openOptions('pause');
   $('pausePowers').onclick = openPowers('pause');
   $('toPowers').onclick = openPowers('modes');
-  $('quit').onclick = () => (kind === 'campaign' ? ladder() : toTitle());
+  // Walking out of an Adventure round costs a life, or a lost battle could always be undone.
+  $('quit').onclick = () => {
+    if (kind === 'campaign') return ladder();
+    if (kind !== 'run') return toTitle();
+    runBest = false;
+    if (roundDone(run, false, 0) === 'over') return runOver(false);
+    save('adventure', run); path();
+  };
   $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#cast')) audio.play('click'); });
 
   // Move focus to the nearest control in a direction.
@@ -567,7 +641,7 @@ export function createApp() {
     if (app.mode === 'tutorial') { if (hit(input.pad.PAUSE)) endTutorial(false); else if (hit(0) || hit(input.pad.SWAP)) nextLesson(); return; }
     if (hit(input.pad.PAUSE) && (app.mode === 'play' || app.screen === 'pause')) return togglePause();
     if ($('panel').hidden) return;
-    if (app.screen === 'result' && performance.now() - shownAt < 600) return; // still mashing from the match
+    if ((app.screen === 'result' || app.screen === 'perkPick') && performance.now() - shownAt < 600) return; // still mashing from the match
     if (move & BTN.LEFT) go(-1, 0); if (move & BTN.RIGHT) go(1, 0); if (move & BTN.UP) go(0, -1); if (move & BTN.DOWN) go(0, 1);
     if (hit(0)) document.activeElement?.click(); else if (hit(1)) back();
   }
@@ -619,12 +693,14 @@ export function createApp() {
       art.splash(splash, t);
       if (!splash.said && t > 0.6) { splash.said = true; audio.voice(splash.right, { big: current.boss }); }
       if (t > 4) beginBattle();
-    } else if (app.screen === 'powers') art.wall();
+    } else if (app.screen === 'powers' || app.screen === 'perkPick') art.wall();
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
-    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu', 'bye', 'options'].includes(app.screen)) { if (app.screen === 'title') drawModel(now, 'meArt'); art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'adventureMenu'].includes(app.screen)); }
+    else if (['title', 'modes', 'quickMenu', 'levelMenu', 'saveMenu', 'bye', 'options'].includes(app.screen)) { if (app.screen === 'title') drawModel(now, 'meArt'); art.title(['title', 'modes', 'quickMenu', 'levelMenu', 'saveMenu'].includes(app.screen)); }
     else if (app.screen === 'ladder') walk(now);
     else art.home(app.screen === 'select' ? rival : hero);
     if (app.screen === 'profile') drawModel(now);
+    if (app.screen === 'runEnd') { if ($('runHero').dataset.won && now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
+    if (app.screen === 'ending') paintEnding($('endArt').getContext('2d'), hero, view.calm ? 0 : (now - shownAt) / 1000, wear);
     if (!splash) audio.update();
     if (overAt && now - overAt > 1500 && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { overAt = 0; result(); }
   }

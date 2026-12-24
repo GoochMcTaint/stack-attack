@@ -313,6 +313,7 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'ball') audio.power('pinball', vol);
       else if (e.type === 'ping') audio.power(e.hit ? 'smash' : 'ping', vol);
       else if (e.type === 'ballend') audio.power('ballend', vol);
+      else if (e.type === 'perk') { audio.play('bank', { chain: 4 }); if (e.id === 'wind') audio.power('shove', 0.8); }
       else if (e.type === 'shoved') audio.power('shove', mine ? 1 : 0.45);
       else if (e.type === 'push' && !mine) audio.play('warn');
       else if (e.type === 'stuck') { if (mine) audio.power('stuck'); }

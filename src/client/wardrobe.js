@@ -1,5 +1,6 @@
 // How each collectible is drawn. paint(p, a, tall) gets the sprite's pixels and that character's anchors
 // (see ANCHORS in the theme), so one drawing fits everybody. Clothes go on under the head, the rest on top.
+// behind(p, a, tall) goes on before the body, for things worn on the back.
 // sleeve, legs: colors for the arms and legs when the whole body is showing; long: sleeves down to the hands.
 import { Pixels, SIZE, HEAD, INK, oval, rect, poly, tube, join, cut, both } from './pixels.js';
 import { ITEMS } from '../shared/items.js';
@@ -129,13 +130,45 @@ const DRAW = {
     for (const x of [9, 30]) for (const y of [36, 46]) p.set(x, y, STEEL[1]);
     p.part(rect(12, 48, 16, 1), [STEEL[1]], flat);
   } },
+
+  // ---- accessories: under the chin, so the head overlaps them ----
+  scarf: { under: true, paint(p, { neck: { x, y } }) {
+    const tones = ['#2f9e8f', '#1c6b66', '#6fd6c2'], stripe = '#ffe08a';
+    const tail = poly([x - 9, y + 3], [x - 4, y + 3], [x - 5, y + 13], [x - 10, y + 13]), wrap = both(oval(x - 0.5, y, 11, 4.6), rect(0, y - 1, 40, 8));
+    p.part(tail, tones); p.paint(both(tail, join(rect(0, y + 7, 40, 1), rect(0, y + 10, 40, 1))), stripe);
+    for (const i of [-10, -8, -6]) p.set(x + i, y + 14, tones[1]); // fringe
+    p.part(wrap, tones); for (const i of [-7, -1, 5]) p.paint(both(wrap, rect(x + i, y - 2, 2, 9)), stripe);
+  } },
+  bowtie: { under: true, paint(p, { neck: { x, y } }) {
+    const c = ['#e0a11c', '#a4680f', '#ffd25e'], q = y + 3;
+    p.part(join(poly([x - 7, q - 4], [x - 1, q - 1], [x - 1, q + 1], [x - 7, q + 4]), poly([x + 6, q - 4], [x, q - 1], [x, q + 1], [x + 6, q + 4])), c);
+    p.part(rect(x - 2, q - 1, 3, 3), ['#c2342c', '#8a1f22', '#ef5f4d']);
+    for (const [i, j] of [[-5, -1], [-6, 2], [4, -1], [5, 2]]) p.set(x + i, q + j, '#fffaf0');
+  } },
+  cape: { under: true, behind(p, { neck: { x, y } }, tall) {
+    const end = tall ? 51 : 41, c = ['#8a2fb0', '#5a1a7c', '#b45fd8'];
+    p.part(poly([x - 12, y - 1], [x + 11, y - 1], [x + 17, end - 2], [x + 13, end], [x + 8, end - 2], [x - 9, end - 2], [x - 14, end], [x - 18, end - 2]), c);
+    for (const s of [-1, 1]) p.part(tube(0.6, [x - 0.5 + s * 11, y + 4], [x - 0.5 + s * 14.5, end - 3]), [c[1]], flat);
+  }, paint(p, { neck: { x, y } }) {
+    p.part(both(oval(x - 0.5, y - 1, 12, 5), rect(0, y, 40, 8)), ['#8a2fb0', '#5a1a7c', '#b45fd8']);
+    p.part(oval(x - 0.5, y + 3.5, 2.6, 2.6), GOLD);
+  } },
+  backpack: { under: true, behind(p, { neck: { x, y } }) {
+    const c = ['#d9702a', '#99430f', '#ffa055'];
+    for (const s of [-1, 1]) p.part(oval(x - 0.5 + s * 13, y + 9, 4.6, 6.5), c); // the pack shows on both sides of the body
+    p.part(oval(x - 0.5, y + 6, 13, 9), c);
+    p.part(tube(1.5, [x - 13, y - 1], [x + 12, y - 1]), ['#5f9a4a', '#3d6e2e', '#8fc674']); // a rolled mat on top
+  }, paint(p, { neck: { x, y } }, tall) {
+    for (const s of [-1, 1]) { const at = Math.round(x - 0.5 + s * 7.5) - 1; p.part(both(torso(60), rect(at, y, 3, tall ? 15 : 9)), ['#a34c14', '#7c340a', '#d9702a']); p.part(rect(at, y + 6, 3, 2), GOLD, flat); }
+  } },
 };
 export const WARDROBE = Object.fromEntries(ITEMS.map((k) => [k.id, { ...k, ...DRAW[k.id] }]));
 
 // The item on its own, cropped to a small square picture.
 export function itemIcon(id) {
   const p = new Pixels(60, HEAD), it = WARDROBE[id]; p.bare = true;
-  it.paint(p, { head: { x: 20, y: 16, w: 18 }, eyes: [[12, 22], [27, 22]], neck: { x: 20, y: 32, w: 18 } }, true);
+  const body = { head: { x: 20, y: 16, w: 18 }, eyes: [[12, 22], [27, 22]], neck: { x: 20, y: 32, w: 18 } };
+  it.behind?.(p, body, true); it.paint(p, body, true);
   if (it.sleeve) for (const [x, s] of [[9, -5], [30, 5]]) p.part(tube(2.4, [x, 36], [x + s, it.long ? 45 : 40]), it.sleeve);
   if (it.legs) for (const x of [14, 25]) p.part(tube(2.6, [x, 49], [x, 53]), it.legs);
   const cells = p.p.flatMap((c, i) => (c ? [[i % SIZE, Math.floor(i / SIZE), c]] : [])), xs = cells.map((k) => k[0]), ys = cells.map((k) => k[1]);

@@ -132,7 +132,8 @@ export class Renderer {
         if (e.type === 'ping' && e.hit && !this.calm) this.shake[i] = Math.max(this.shake[i], 5);
         if (e.type === 'stuck') { this.tug[i] = 16; this.tugY[i] = e.y; }
         if (e.type === 'free') this.fx[i].push({ kind: 'snip', x: e.x, y: e.y, born, t: 0, life: 40 });
-        if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, born, t: 0 }; this.shout[i] = 40; }
+        if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, w: e.w, h: e.h, born, t: 0 }; this.shout[i] = 40; }
+        if (e.type === 'perk') { this.fx[i].push({ kind: 'card', text: { ward: 'Blocked', encore: 'Encore', wind: 'Second Wind' }[e.id], wide: true, color: '#7a3fd0', x: 3.5, y: 13, born, t: 0, life: 75 }); this.shout[i] = 50; if (e.id === 'wind') this.shake[i] = this.calm ? 0 : 20; }
         if (e.type === 'push') this.orbs.push({ from: i, ...(this.lastClear?.[i] || { x: 4, y: 6 }), size: 10 + e.rows * 8, rows: e.rows, t: 0 });
         if (e.type === 'shoved') { // the ground heaves
           this.banner[i] = { shove: e.rows, t: 0, life: 46 }; this.shake[i] = this.calm ? 0 : 18 + e.rows * 6;
@@ -465,7 +466,7 @@ export class Renderer {
       const cx = px(o.x + 0.5), cy = py(o.y + b.rowsRisen - o.born - 0.5), F = C.BOMB_FUSE_TICKS;
       if (o.t < F) { // target box, then the bomb drops in and swells
         const drop = this.calm ? 1 : Math.min(1, o.t / 14), z = s * (2.1 + (o.t > 14 && !this.calm ? Math.sin(o.t * 0.9) * 0.2 + (o.t - 14) * 0.02 : 0));
-        g.strokeStyle = Math.floor(o.t / 4) % 2 ? '#fff' : '#ff3a1a'; g.lineWidth = s * 0.2; g.beginPath(); g.roundRect(cx - s * 1.5, cy - s * 1.5, s * 3, s * 3, s * 0.35); g.stroke();
+        g.strokeStyle = Math.floor(o.t / 4) % 2 ? '#fff' : '#ff3a1a'; g.lineWidth = s * 0.2; g.beginPath(); g.roundRect(cx - s * (o.w + 0.5), cy - s * (o.h + 0.5), s * (o.w * 2 + 1), s * (o.h * 2 + 1), s * 0.35); g.stroke();
         g.drawImage(this.icon(1), cx - z / 2, cy - z / 2 - (1 - drop * drop) * s * 9, z, z);
       } else { // the blast
         const p = (o.t - F) / 30, r = s * (1 + 4.2 * (1 - (1 - p) ** 3));

@@ -8,21 +8,24 @@ const rank = (l) => LEVELS.indexOf(l);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
-// wins: "rival|level" -> count. runs: finished adventures as "hero|level|flawless". got: item ids, kept for good
+// wins: "rival|level" -> count. runs: finished stories as "hero|level|flawless". now: wins in a row so far. fast: quickest win in seconds, 0 for none. got: item ids, kept for good
 // even if an item's conditions change later.
 export function cleanProgress(v) {
   const o = v && typeof v === 'object' ? v : {}, wins = {};
   for (const [k, n] of Object.entries(o.wins || {})) if (rank(k.split('|')[1]) >= 0 && num(n)) wins[k] = num(n);
   const list = (a) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string'))] : []);
-  return { wins, runs: list(o.runs).filter((r) => rank(r.split('|')[1]) >= 0), tutorial: o.tutorial === true, chain: num(o.chain), combo: num(o.combo), score: num(o.score), got: list(o.got).filter((id) => ITEMS.some((k) => k.id === id)) };
+  return { wins, runs: list(o.runs).filter((r) => rank(r.split('|')[1]) >= 0), tutorial: o.tutorial === true, chain: num(o.chain), combo: num(o.combo), score: num(o.score), streak: num(o.streak), now: num(o.now), powers: num(o.powers), fast: num(o.fast), comeback: o.comeback === true, got: list(o.got).filter((id) => ITEMS.some((k) => k.id === id)) };
 }
 
 // What happened. Best chain, combo and score count from any finished battle, won or lost.
-export function battleDone(p, { won, rival, level, stats }) {
+export function battleDone(p, { won, rival, level, stats, seconds = 0 }) {
   p.chain = Math.max(p.chain, stats.bestChain); p.combo = Math.max(p.combo, stats.bestCombo); p.score = Math.max(p.score, stats.score);
+  p.powers += stats.used || 0; p.now = won ? p.now + 1 : 0; p.streak = Math.max(p.streak, p.now);
+  if (won && seconds >= 1) p.fast = p.fast ? Math.min(p.fast, Math.ceil(seconds)) : Math.ceil(seconds);
+  if (won && stats.peril) p.comeback = true;
   if (won && rank(level) >= 0) p.wins[`${rival}|${level}`] = (p.wins[`${rival}|${level}`] || 0) + 1;
 }
-export function adventureDone(p, { hero, level, flawless }) {
+export function storyDone(p, { hero, level, flawless }) {
   const key = `${hero}|${level}|${flawless ? 'yes' : 'no'}`;
   if (!p.runs.includes(key)) p.runs.push(key);
 }
@@ -35,7 +38,9 @@ export function toward(u, p) {
     for (const [k, v] of Object.entries(p.wins)) { const [r, l] = k.split('|'); if ((!u.rival || u.rival === r) && (!u.level || rank(l) >= rank(u.level))) n += v; }
     return [n, u.times || 1];
   }
-  if (u.type === 'adventure') {
+  if (u.type === 'fast') return [p.fast && p.fast < u.seconds ? 1 : 0, 1];
+  if (u.type === 'comeback') return [p.comeback ? 1 : 0, 1];
+  if (u.type === 'story') {
     const fit = p.runs.map((r) => r.split('|')).filter(([h, l, f]) => (!u.hero || u.hero === h) && (!u.level || rank(l) >= rank(u.level)) && (!u.flawless || f === 'yes'));
     return [new Set(fit.map(([h]) => h)).size, u.heroes || 1];
   }
@@ -47,7 +52,11 @@ export function describe(u) {
   switch (u.type) {
     case 'tutorial': return 'Finish the tutorial';
     case 'beat': return `Beat ${u.rival ? who(u.rival).name : u.times > 1 ? `${u.times} enemies` : 'an enemy'}${on}${u.rival && u.times > 1 ? ` ${u.times} times` : ''}`;
-    case 'adventure': return `Beat Adventure${u.hero ? ` as ${who(u.hero).name}` : ''}${u.heroes > 1 ? ` as ${u.heroes} different characters` : ''}${on}${u.flawless ? ' without losing a battle' : ''}`;
+    case 'story': return `Finish Story${u.hero ? ` as ${who(u.hero).name}` : ''}${u.heroes > 1 ? ` as ${u.heroes} different characters` : ''}${on}${u.flawless ? ' without losing a battle' : ''}`;
+    case 'streak': return `Win ${u.n} battles in a row`;
+    case 'powers': return `Use ${u.n} power-ups`;
+    case 'fast': return `Win a battle in under ${u.seconds % 60 ? `${u.seconds} seconds` : u.seconds === 60 ? '1 minute' : `${u.seconds / 60} minutes`}`;
+    case 'comeback': return 'Win after your stack has touched the top';
     case 'chain': return `Make a ${u.n} chain`;
     case 'combo': return `Clear ${u.n} blocks at once`;
     case 'score': return `Score ${u.n.toLocaleString('en-US')} in one battle`;

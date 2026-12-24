@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Stack Attack</title>
-<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then play an adventure, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
+<meta name="claude:search" content="Stack Attack is a two-board puzzle battle game against a computer opponent. Pick one of eight jungle animals, each with its own stage and call, take a step-by-step tutorial, then play the story, a 12-round adventure with perks, a CPU battle or an online lobby. Swap colored animal blocks (gorilla, bird, snake, frog) to line up three or more, build combos and chains, grab power-ups, and drop stone blocks on the other board until it overflows. Pixel-art jungle scenes and characters. Similar to classic falling-block and tile-swap versus puzzle games.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -31,6 +31,7 @@
     </section>
 
     <section id="modes" class="bare">
+      <button id="story" class="big">Story</button>
       <button id="adventure" class="big">Adventure</button>
       <button id="quickPlay" class="big">Quick Play</button>
       <button id="toPowers" class="big sun">Powers</button>
@@ -43,9 +44,9 @@
       <button class="big plain" data-back>Back</button>
     </section>
 
-    <section id="adventureMenu" class="bare">
-      <button id="resumeCampaign" class="big">Continue</button>
-      <button data-mode="campaign" class="big">New game</button>
+    <section id="saveMenu" class="bare">
+      <button id="resumeSave" class="big">Continue</button>
+      <button id="newSave" class="big">New game</button>
       <button class="big plain" data-back>Back</button>
     </section>
 
@@ -94,8 +95,21 @@
 
     <section id="ladder">
       <div id="meet"><h2 id="ladderText"></h2><p id="rivalName"></p><p id="rivalBio"></p></div>
-      <div id="run"><b id="runScore"></b><span id="runBest"></span></div>
+      <div id="runPerks" class="perks"></div>
+      <div id="run"><b id="runScore"></b><span id="runLives"></span><span id="runBest"></span></div>
       <div id="ladderButtons"><button id="fight" class="big">Fight</button><button class="big plain" id="leaveLadder">Save and quit</button></div>
+    </section>
+
+    <section id="perkPick">
+      <h2>Choose a perk</h2>
+      <p id="perkNote"></p>
+      <div id="perkCards" role="group" aria-label="Perks"></div>
+    </section>
+
+    <section id="runEnd" class="wide">
+      <h2 id="runVerdict"></h2>
+      <div id="runStand"><canvas id="runHero" width="48" height="78" aria-hidden="true"></canvas><div><h3 id="runFinal"></h3><p id="runText"></p><div id="runOwned" class="perks"></div></div></div>
+      <div class="row two"><button id="runAgain">New run</button><button id="runDone" class="plain">Back to title</button></div>
     </section>
 
     <section id="lobby">
@@ -153,15 +167,15 @@
 
     <section id="ending" class="wide">
       <canvas id="endArt" width="720" height="360" aria-hidden="true"></canvas>
-      <h2>The jungle is yours</h2>
+      <h2 id="endTitle"></h2>
       <h3 id="endScore"></h3>
-      <p id="endText"></p>
+      <p id="endText"></p><p id="endHow"></p>
       <button id="endDone">Back to title</button>
     </section>
 
     <section id="bye">
       <h2>See you next time</h2>
-      <p>Your adventure and options are saved. You can close this tab.</p>
+      <p>Your progress and options are saved. You can close this tab.</p>
       <button data-back>Back to title</button>
     </section>
   </div>

@@ -64,6 +64,13 @@ export const PUSH_ROW_TICKS = 9;
 export const LOW_ROWS = 6; // refill whenever the stack is shorter than this
 export const LOW_ROW_TICKS = 40;
 
+// What Adventure perks can change, on one board. These are the plain rules; see src/shared/perks.js.
+// bombW, bombH: how far a blast reaches from its middle.  links: extra links when scoring a chain.
+// ward: stones blocked.  heavy: extra attack points.  rise, score, stop, hex: percent.
+// luck: 1 or 2 for more power-ups.  encore: percent chance to keep one.  wind: times a loss is survived.
+export const MODS = { bombW: 1, bombH: 1, links: 0, ward: 0, heavy: 0, rise: 100, score: 100, luck: 0, encore: 0, ballTicks: 300, ballBlocks: 10, stop: 100, hex: 100, wind: 0 };
+export const WIND_ROWS = 20; // what is left of the stack after a second wind
+
 export const DAS_DELAY = 10; // hold time before a direction repeats
 export const DAS_REPEAT = 2;
 
@@ -83,8 +90,8 @@ export const SURGE_ROW_TICKS = 97;
 export const BOMB_FUSE_TICKS = 42;
 export const COLORBLIND_TICKS = 360; // 6 seconds
 // Pinball: whichever runs out first, then it fades. Positions are whole numbers, BALL_UNIT to a block.
-export const PINBALL_TICKS = 300; // 5 seconds
-export const PINBALL_BLOCKS = 10;
+export const PINBALL_TICKS = MODS.ballTicks; // 5 seconds
+export const PINBALL_BLOCKS = MODS.ballBlocks;
 export const PINBALL_FADE = 48;
 export const BALL_UNIT = 1024;
 export const BALL_RADIUS = 370;

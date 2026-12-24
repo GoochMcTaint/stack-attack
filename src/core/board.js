@@ -16,6 +16,7 @@ export const IDLE = 0, SWAP = 1, FALL = 2, CLEAR = 3, HOVER = 4;
 export class Board {
   constructor(seed, level = 0) {
     this.baseLevel = level; // speed level the match starts at
+    this.mods = { ...C.MODS }; this.wards = 0; this.winds = 0;
     this.boost = 0; // extra attack points per combo or chain, for campaign rivals
     this.rng = new Rng(seed);
     this.garbageRng = new Rng(seed ^ 0x5bd1e995);
@@ -53,11 +54,17 @@ export class Board {
     this.prevBits = 0;
     this.repeat = 0;
     this.nextId = 1;
-    this.stats = { score: 0, cleared: 0, bestChain: 0, bestCombo: 0, sent: 0 };
+    this.stats = { score: 0, cleared: 0, bestChain: 0, bestCombo: 0, sent: 0, used: 0, peril: false };
     this.events = []; // what happened this tick, for renderers and logs only
     for (let y = 0; y < C.START_ROWS; y++)
       for (let x = 0; x < COLS; x++) this.grid[y][x] = this.block(this.pickColor(x, y));
     this.nextRow = this.makeRow();
+  }
+
+  setMods(mods) {
+    Object.assign(this.mods, mods);
+    this.wards = this.mods.ward; this.winds = this.mods.wind;
+    if (this.mods.luck > 1) this.held = this.powerRng.int(C.POWERS.length);
   }
 
   block(c, ch = 0) { return { c, s: IDLE, t: 0, ch, dx: 0, dy: 0 }; }
@@ -97,7 +104,7 @@ export class Board {
       row.push(ok[this.rng.int(ok.length)]);
     }
     if (--this.powerIn <= 0) {
-      const [lo, hi] = C.POWER_ROWS;
+      const [lo, hi] = [C.POWER_ROWS, [1, 3], [1, 2]][this.mods.luck];
       this.powerIn = lo + pr.int(hi - lo + 1);
       row[pr.int(COLS)] = C.POWER_BASE + pr.int(C.POWERS.length);
     }
@@ -109,6 +116,7 @@ export class Board {
   }
 
   receive(w, h) {
+    if (this.wards > 0) { this.wards--; this.events.push({ type: 'perk', id: 'ward' }); return; }
     this.incoming.push({
       w: Math.min(w, C.GARBAGE_MAX_W), h: Math.min(h, C.GARBAGE_MAX_H),
       at: this.tick + C.GARBAGE_DELAY_TICKS,
@@ -197,11 +205,14 @@ export class Board {
     if (name === 'bomb') { if (!this.bomb()) return; } // nothing to blow up yet: keep it
     else if (name === 'pinball') { if (!this.dropBall()) return; } // one at a time
     else { this.launch = kind; this.events.push({ type: 'launch', kind }); }
+    this.stats.used++;
+    if (this.mods.encore && this.powerRng.int(100) < this.mods.encore) { this.events.push({ type: 'perk', id: 'encore' }); return; }
     this.held = null;
   }
 
   // A rival's power-up takes effect after its flight.
-  hitWith(kind) { this.hits.push({ kind, at: this.tick + C.POWER_FLIGHT_TICKS }); }
+  // hex: how long it lasts, in percent.
+  hitWith(kind, hex = 100) { this.hits.push({ kind, hex, at: this.tick + C.POWER_FLIGHT_TICKS }); }
   shove(rows) { this.shoves.push({ rows, at: this.tick + C.PUSH_DELAY_TICKS }); }
   takeHits() {
     while (this.shoves.length && this.tick >= this.shoves[0].at) {
@@ -210,13 +221,13 @@ export class Board {
       this.events.push({ type: 'shoved', rows });
     }
     while (this.hits.length && this.tick >= this.hits[0].at) {
-      const { kind } = this.hits[0], name = C.POWERS[kind];
+      const { kind, hex } = this.hits[0], long = (n) => Math.round(n * hex / 100), name = C.POWERS[kind];
       if (name === 'vine' && !this.growVine()) break; // no resting row to grab yet: wait for one
       this.hits.shift();
-      if (name === 'freeze') this.freeze = C.FREEZE_TICKS;
-      if (name === 'surge') { this.surge = C.SURGE_TICKS; this.stop = 0; }
+      if (name === 'freeze') this.freeze = long(C.FREEZE_TICKS);
+      if (name === 'surge') { this.surge = long(C.SURGE_TICKS); this.stop = 0; }
       if (name === 'scramble') this.scramble();
-      if (name === 'colorblind') this.gray = C.COLORBLIND_TICKS;
+      if (name === 'colorblind') this.gray = long(C.COLORBLIND_TICKS);
       this.events.push({ type: 'hit', kind });
     }
   }
@@ -261,33 +272,34 @@ export class Board {
     for (const [, , k] of spots) { k.s = SWAP; k.t = C.SCRAMBLE_TICKS; k.dx = k.dy = 0; k.mix = true; }
   }
 
-  // Blow up the fullest 3 x 3 area, highest first. Stone caught in the blast breaks as usual.
+  // Blow up the fullest area (3 x 3 without perks), highest first. Stone caught in the blast breaks as usual.
   bomb() {
     let best = null, top = 0;
+    const { bombW: w, bombH: h } = this.mods;
     const ready = (k) => k && !k.v && k.s === IDLE; // vines shrug off the blast
-    for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
+    for (let y = h; y < ROWS - h; y++) for (let x = w; x < COLS - w; x++) {
       let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (ready(this.grid[y + dy][x + dx])) n++;
+      for (let dy = -h; dy <= h; dy++) for (let dx = -w; dx <= w; dx++) if (ready(this.grid[y + dy][x + dx])) n++;
       const score = n && n * 4 + y;
       if (score > top) { top = score; best = { x, y }; }
     }
     if (!best) return false;
     const stone = [];
-    for (let y = best.y - 1; y <= best.y + 1; y++) for (let x = best.x - 1; x <= best.x + 1; x++) {
+    for (let y = best.y - h; y <= best.y + h; y++) for (let x = best.x - w; x <= best.x + w; x++) {
       const k = this.grid[y][x];
       if (!ready(k)) continue;
       if (k.g) { if (!stone.includes(k)) stone.push(k); continue; }
       k.s = CLEAR; k.t = C.BOMB_FUSE_TICKS; k.p = 0; k.i = 0; k.link = 1; k.bomb = true;
     }
     if (stone.length) this.breakStone(stone);
-    this.events.push({ type: 'bomb', ...best });
+    this.events.push({ type: 'bomb', ...best, w, h });
     return true;
   }
 
   dropBall() {
     if (this.ball) return false;
     const U = C.BALL_UNIT, side = this.powerRng.int(2) ? 1 : -1;
-    this.ball = { x: (1 + this.powerRng.int(COLS - 2)) * U + U / 2, y: ROWS * U, vx: side * (90 + this.powerRng.int(60)), vy: -220, t: C.PINBALL_TICKS, left: C.PINBALL_BLOCKS, fade: 0 };
+    this.ball = { x: (1 + this.powerRng.int(COLS - 2)) * U + U / 2, y: ROWS * U, vx: side * (90 + this.powerRng.int(60)), vy: -220, t: this.mods.ballTicks, left: this.mods.ballBlocks, fade: 0 };
     this.events.push({ type: 'ball' });
     return true;
   }
@@ -460,12 +472,12 @@ export class Board {
         if (kept) this.held = p.kind;
         this.events.push({ type: 'collect', ...p, kept });
       }
-      const hold = Math.max(C.comboStop(hit.size), link ? C.chainStop(this.chain) : 0) * (this.danger ? C.DANGER_STOP : 1);
-      this.stop = Math.max(this.stop, hold);
+      const hold = Math.max(C.comboStop(hit.size), link ? C.chainStop(this.chain) : 0) * (this.danger ? C.DANGER_STOP : 1) * this.mods.stop / 100;
+      this.stop = Math.max(this.stop, Math.round(hold));
       const rows = C.comboPush(hit.size) + (link ? C.chainPush(this.chain) : 0);
       this.push = Math.min(C.PUSH_MAX, this.push + rows);
       this.points += C.comboPoints(hit.size) + (link ? C.CHAIN_POINTS : 0);
-      const score = C.matchScore(hit.size, link ? this.chain : 1);
+      const score = Math.round(C.matchScore(hit.size, link ? this.chain + this.mods.links : 1) * this.mods.score / 100);
       this.stats.score += score;
       this.stats.cleared += hit.size;
       this.stats.bestCombo = Math.max(this.stats.bestCombo, hit.size);
@@ -515,7 +527,7 @@ export class Board {
   finishChain() {
     if (!this.chain) return null;
     for (const row of this.grid) for (const k of row) if (k && (k.s === CLEAR || k.ch)) return null;
-    const attack = shapeGarbage(this.points && this.points + this.boost);
+    const attack = shapeGarbage(this.points && this.points + this.boost + this.mods.heavy);
     this.chain = 0; this.points = 0;
     if (this.push) { this.pushOut = this.push; this.push = 0; this.events.push({ type: 'push', rows: this.pushOut }); }
     if (attack) { this.stats.sent += attack.w * attack.h; this.events.push({ type: 'attack', ...attack }); }
@@ -531,12 +543,13 @@ export class Board {
     if (this.stop > 0 && !forced) { this.stop--; return; }
     if (this.grid[ROWS - 1].some(Boolean)) {
       this.raising = false;
+      this.stats.peril = true;
       if (++this.topTimer > C.TOP_GRACE_TICKS) this.die();
       return;
     }
     this.topTimer = 0;
     const low = this.lowRows > 0 && !this.grid[this.lowRows - 1].some(Boolean);
-    this.riseAcc += forced ? Math.ceil(C.RISE_UNITS / C.PUSH_ROW_TICKS) : low ? C.RISE_UNITS / C.LOW_ROW_TICKS : Math.floor(C.RISE_UNITS / (surge ? Math.min(C.SURGE_ROW_TICKS, C.RISE_PERIODS[this.level] / C.SURGE_SPEED) : C.RISE_PERIODS[this.level])) + (this.raising ? C.RAISE_STEP : 0);
+    this.riseAcc += forced ? Math.ceil(C.RISE_UNITS / C.PUSH_ROW_TICKS) : low ? C.RISE_UNITS / C.LOW_ROW_TICKS : Math.floor(this.mods.rise / 100 * C.RISE_UNITS / (surge ? Math.min(C.SURGE_ROW_TICKS, C.RISE_PERIODS[this.level] / C.SURGE_SPEED) : C.RISE_PERIODS[this.level])) + (this.raising ? C.RAISE_STEP : 0);
     if (this.riseAcc < C.RISE_UNITS) return;
     this.riseAcc = 0;
     if (forced) this.pushing--;
@@ -572,7 +585,16 @@ export class Board {
     for (let y = ROWS; y < H; y++) if (this.grid[y].some(Boolean)) return this.die();
   }
 
-  die() { this.dead = true; this.events.push({ type: 'dead' }); }
+  die() { if (this.winds > 0) this.secondWind(); else this.lose(); }
+  // The top of the stack is swept away, stone and all.
+  secondWind() {
+    this.winds--; this.topTimer = 0; this.pushing = 0; this.shoves = []; this.incoming = []; this.push = 0;
+    for (const p of [...this.pieces]) if (p.y + p.h > C.WIND_ROWS) { for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) this.grid[y][x] = null; this.pieces.splice(this.pieces.indexOf(p), 1); }
+    for (let y = C.WIND_ROWS; y < H; y++) for (let x = 0; x < COLS; x++) { if (this.grid[y][x]) this.events.push({ type: 'pop', x, y, c: this.grid[y][x].c, i: 0, chain: 1, bomb: true }); this.grid[y][x] = null; }
+    this.stop = Math.max(this.stop, 60);
+    this.events.push({ type: 'perk', id: 'wind' });
+  }
+  lose() { this.dead = true; this.events.push({ type: 'dead' }); }
 
   hash(h) {
     const add = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };
@@ -583,7 +605,7 @@ export class Board {
     }
     for (const v of [this.cursor.x, this.cursor.y, this.cursor.vertical, this.riseAcc, this.topTimer,
       this.stop, this.raising, this.chain, this.points, this.rng.s, this.garbageRng.s, this.incoming.length, this.dead, this.repeat,
-      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn, this.gray]) add(v);
+      this.held ?? -1, this.freeze, this.surge, this.nextVine, this.push, this.pushing, this.shoves.length, this.hits.length, this.powerRng.s, this.powerIn, this.gray, this.wards, this.winds]) add(v);
     if (this.ball) for (const v of Object.values(this.ball)) add(v);
     return h;
   }

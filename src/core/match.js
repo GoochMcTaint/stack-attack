@@ -4,11 +4,12 @@ import { COUNTDOWN_TICKS } from './config.js';
 // A two-player match. Same seed + same inputs = same result everywhere, which is what
 // makes headless runs, replays, lockstep multiplayer and server verification work.
 export class Match {
-  constructor(seed, { level = 1, boost = 0 } = {}) {
+  constructor(seed, { level = 1, boost = 0, mods = null } = {}) {
     this.seed = seed | 0;
     this.tick = 0;
     this.boards = [new Board(this.seed, level), new Board(this.seed, level)]; // same blocks for both: fair
     this.boards[1].boost = boost;
+    if (mods) this.boards[0].setMods(mods); // Adventure perks, for the player only
     this.winner = null; // null while playing, then 0, 1 or 'draw'
   }
 
@@ -23,8 +24,8 @@ export class Match {
     if (fromB) a.receive(fromB.w, fromB.h);
     if (a.pushOut) b.shove(a.pushOut);
     if (b.pushOut) a.shove(b.pushOut);
-    if (a.launch !== null) b.hitWith(a.launch);
-    if (b.launch !== null) a.hitWith(b.launch);
+    if (a.launch !== null) b.hitWith(a.launch, a.mods.hex);
+    if (b.launch !== null) a.hitWith(b.launch, b.mods.hex);
     if (a.dead || b.dead) this.winner = a.dead && b.dead ? 'draw' : a.dead ? 1 : 0;
   }
 

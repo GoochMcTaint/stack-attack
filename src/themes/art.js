@@ -2,5 +2,6 @@
 import * as sprites from './jungle/art.js';
 import * as blocks from './jungle/blocks.js';
 import * as scenes from './jungle/scenes.js';
+import * as endings from './jungle/endings.js';
 
-export const ART = { jungle: { ...sprites, ...blocks, ...scenes } };
+export const ART = { jungle: { ...sprites, ...blocks, ...scenes, ...endings } };
