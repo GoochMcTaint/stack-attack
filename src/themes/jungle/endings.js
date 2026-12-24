@@ -102,8 +102,20 @@ export const ENDINGS = {
     },
     front(s) { for (let k = 0; k < 10; k++) if (Math.floor(s.t * 3 + k * 1.3) % 4 === 0) star(s, 18 + (k * 67) % 206, 60 + (k * 23) % 42); confetti(s, 24); },
   },
+  mossgrin: {
+    title: 'Set in stone', text: 'Nine thousand years alone on that hill. As it turns out, all he had to do was ask.', mood: 'happy', at: 120,
+    back(s) {
+      ['snaps', 'jinx', 'boomer', 'tango'].forEach((id, k) => s.sprite(id, 'happy', [22, 62, 178, 218][k], FLOOR - 12 - (k % 2) * 3 - hopping(s.t, k), k > 1));
+      ['pip', 'zuzu', 'prisma', 'dozer'].forEach((id, k) => s.sprite(id, 'happy', [40, 82, 158, 200][k], FLOOR + 6 - hopping(s.t, k + 5), k > 1));
+    },
+    front(s) {
+      const y = FLOOR - 58; for (let k = 0; k < 9; k++) { const x = 104 + k * 4, d = Math.round(Math.sin(k / 8 * Math.PI) * 5); s.rect(x - 1, y + d - 1, 5, 5, INK); s.rect(x, y + d, 3, 3, ['#ff8fb8', '#ffd24a', '#8fd8ff'][k % 3]); s.rect(x + 1, y + d + 1, 1, 1, '#fffdf0'); } // a flower crown
+      confetti(s, 40);
+    },
+  },
 };
 
+const hopping = (t, k) => Math.max(0, wave(t, 6, k * 1.3)) * 6;
 const star = (s, x, y) => { s.rect(x - 3, y, 7, 1, '#fffdf0'); s.rect(x, y - 3, 1, 7, '#fffdf0'); s.rect(x - 1, y - 1, 3, 3, '#ffffff'); };
 const note = (s, x, y, c) => { x = Math.round(x); y = Math.round(y); s.rect(x - 1, y + 5, 6, 5, INK); s.rect(x + 2, y - 1, 6, 8, INK); s.rect(x, y + 6, 4, 3, c); s.rect(x + 3, y, 1, 8, c); s.rect(x + 4, y, 3, 2, c); };
 const rose = (s, x, y, k) => { x = Math.round(x); y = Math.round(y); s.rect(x + (k % 2 ? -6 : 3), y + 2, 6, 2, '#2c7230'); s.rect(x - 2, y - 1, 6, 6, INK); s.rect(x - 1, y, 4, 4, '#ff4a5a'); s.rect(x, y + 1, 2, 2, '#ffb0b8'); };

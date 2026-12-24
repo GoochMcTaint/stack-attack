@@ -176,6 +176,7 @@ export class Audio {
         return this.tone(180, { at: 0.44, len: 0.18, to: 70, vol: v(0.22), type: 'triangle' });
       case 'shove': for (let i = 0; i < 4; i++) this.tone(62 + i * 14, { at: i * 0.07, len: 0.16, to: 48, vol: v(0.4), type: 'triangle' }); this.hiss({ len: 0.4, vol: v(0.4), freq: 240, type: 'lowpass' }); return this.tone(150, { at: 0.05, len: 0.32, to: 420, vol: v(0.08), type: 'sawtooth' });
       case 'colorblind': for (let i = 0; i < 6; i++) this.tone(hz(84 - i * 5), { at: i * 0.07, len: 0.16, to: hz(80 - i * 5), vol: v(0.08), type: 'triangle' }); return this.hiss({ len: 0.5, vol: v(0.1), freq: 900 });
+      case 'petrify': for (let i = 0; i < 7; i++) this.tone(150 - i * 14, { at: i * 0.07, len: 0.14, to: 60, vol: v(0.3), type: 'square' }); this.hiss({ len: 0.6, vol: v(0.35), freq: 380, type: 'lowpass' }); return this.tone(46, { at: 0.45, len: 0.5, to: 32, vol: v(0.45), type: 'sine' });
       case 'pinball': this.hiss({ len: 0.18, vol: v(0.16), freq: 1200 }); [60, 67, 72, 79].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.09, vol: v(0.09) })); return;
       case 'ping': return this.tone(1500 + Math.random() * 500, { len: 0.09, to: 1300, vol: v(0.07), type: 'triangle' });
       case 'smash': this.tone(hz(88 + Math.floor(Math.random() * 3) * 2), { len: 0.14, vol: v(0.09) }); return this.hiss({ len: 0.05, vol: v(0.16), freq: 2600 });
@@ -316,6 +317,7 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'perk') audio.play('bank', { chain: 4 });
       else if (e.type === 'shoved') audio.power('shove', mine ? 1 : 0.45);
       else if (e.type === 'push' && !mine) audio.play('warn');
+      else if (e.type === 'chip') { if (mine) audio.play('crack', { vol: 0.8 }); }
       else if (e.type === 'stuck') { if (mine) audio.power('stuck'); }
       else if (e.type === 'launch') audio.power('launch', mine ? 1 : 0.8);
       else if (e.type === 'hit') audio.power(POWERS[e.kind], mine ? 1 : 0.7);

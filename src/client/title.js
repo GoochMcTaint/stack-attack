@@ -58,9 +58,10 @@ export class MenuArt {
     }
     if (!logo) return;
     const low = H < 480 && W > H, tall = W < 700 && !low;
-    const want = low ? Math.min(W * 0.52 / 6.3, H * 0.27) : Math.min(W * 0.94 / 6.3, H * (tall ? 0.13 : 0.17), 132);
+    const room = low ? 0 : tall ? 64 : W < 1060 ? 88 : 0; // the player's name and rank sit top left
+    const want = low ? Math.min(W * 0.52 / 6.3, H * 0.27) : Math.min(W * 0.94 / 6.3, H * (tall ? 0.13 : 0.17), room && !tall ? (H * 0.42 - room) / 2.2 : 132, 132);
     const z = Math.max(1, Math.floor(want * v.dpr / TILE)) / v.dpr, s = z * TILE; // whole-pixel scale
-    const cx = low ? W * 0.29 : W / 2, top = low ? H * 0.2 : tall ? H * 0.085 : H * 0.06, snap = (n) => Math.round(n * v.dpr) / v.dpr;
+    const cx = low ? W * 0.29 : W / 2, top = low ? H * 0.2 : Math.max(room, tall ? H * 0.085 : H * 0.06), snap = (n) => Math.round(n * v.dpr) / v.dpr;
     const colors = [0, 2, 3, 1, 0, 2, 1, 3, 2, 0, 1];
     let n = 0;
     g.save(); g.imageSmoothingEnabled = false;

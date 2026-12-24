@@ -39,9 +39,8 @@ export function apply(owned, bond = 0) {
 
 // Three different lines, each at its next tier. Upgrades come up a little more often than new lines,
 // and as soon as any upgrade is possible there is always at least one.
-// skip: lines to leave out while there are enough others, so new choices are really new.
-export function offer(owned, rng, skip = [], n = 3) {
-  const all = LINES.filter((l) => (owned[l.id] || 0) < l.tiers.length), rest = all.filter((l) => !skip.includes(l.id)), open = rest.length < n ? all : rest, up = open.filter((l) => owned[l.id]), out = [];
+export function offer(owned, rng, n = 3) {
+  const open = LINES.filter((l) => (owned[l.id] || 0) < l.tiers.length), up = open.filter((l) => owned[l.id]), out = [];
   const draw = (from) => {
     const total = from.reduce((s, l) => s + (owned[l.id] ? 3 : 2), 0); let r = rng.int(total);
     const pick = from.find((l) => (r -= owned[l.id] ? 3 : 2) < 0); out.push(pick.id);

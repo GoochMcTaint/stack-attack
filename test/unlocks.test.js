@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/shared/items.js';
-import { cleanProgress, battleDone, storyDone, toward, describe, claim } from '../src/shared/unlocks.js';
+import { cleanProgress, battleDone, storyDone, bossOpen, toward, describe, claim } from '../src/shared/unlocks.js';
+import { rankOf, rankAfter, METALS, FREE_TOP, NO_BOSS_TOP } from '../src/shared/rank.js';
 import { PLAYABLE, BOSS, who } from '../src/shared/roster.js';
 
 const none = { bestChain: 0, bestCombo: 0, score: 0 };
@@ -41,4 +42,18 @@ test('streaks, quick wins, comebacks and power-ups', () => {
   play(true, 300); play(true, 300); play(false, 20, { peril: true, used: 24 }); play(true, 120); assert.ok(!['bowtie', 'scarf', 'cape', 'backpack'].some((id) => has(p, id)));
   play(true, 119.2, { used: 1 }); assert.ok(!has(p, 'scarf'), 'rounded up to 120'); assert.ok(has(p, 'backpack')); play(true, 90, { peril: true }); for (const id of ['bowtie', 'scarf', 'cape']) assert.ok(has(p, id), id);
   assert.deepEqual(cleanProgress(JSON.parse(JSON.stringify(p))), p, 'survives saving');
+});
+
+test('rank: Wood 5 to Diamond 1, with Hard needed past Gold 3 and Mossgrin for the last step', () => {
+  assert.equal(rankOf(0).name, 'Wood 5'); assert.equal(rankOf(499).name, 'Wood 1'); assert.equal(rankOf(500).name, 'Bronze 5'); assert.equal(rankOf(FREE_TOP).name, 'Gold 3'); assert.equal(rankOf(NO_BOSS_TOP).name, 'Diamond 2'); assert.equal(rankOf(1e9).name, 'Diamond 1');
+  assert.deepEqual([...new Set(Array.from({ length: 30 }, (_, i) => rankOf(i * 100).name.split(' ')[0]))], METALS);
+  const climb = (level, beaten, from = 0) => { let p = from; for (let i = 0; i < 400; i++) p = rankAfter(p, { won: true, level, stars: 3, chain: 9 }, beaten); return rankOf(p).name; };
+  assert.equal(climb('easy', true), 'Gold 3'); assert.equal(climb('medium', true), 'Gold 3'); assert.equal(climb('hard', false), 'Diamond 2'); assert.equal(climb('hard', true), 'Diamond 1'); assert.equal(climb('medium', true, 2600), 'Diamond 4', 'an easier win never lowers a rank');
+  const win = (o) => rankAfter(0, { won: true, level: 'medium', stars: 1, chain: 1, ...o }, true); for (const better of [{ stars: 3 }, { chain: 4 }, { level: 'hard' }, { boss: true }]) assert.ok(win(better) > win({}), JSON.stringify(better));
+  assert.equal(rankAfter(503, { won: false }, false), 500, 'a loss never costs your metal'); assert.equal(rankAfter(560, { won: false }, false), 552); assert.equal(rankAfter(0, { won: false }, false), 0);
+});
+
+test('Mossgrin joins only after Story on Hard, and older progress earns a starting rank', () => {
+  const p = cleanProgress(null); assert.equal(p.rank, 0); storyDone(p, { hero: 'pip', level: 'medium', flawless: true }); assert.ok(!bossOpen(p)); storyDone(p, { hero: 'pip', level: 'hard', flawless: false }); assert.ok(bossOpen(p));
+  const old = cleanProgress({ wins: { 'pip|medium': 10, 'jinx|easy': 4 } }); assert.ok(old.rank > 200); assert.equal(cleanProgress(JSON.parse(JSON.stringify(old))).rank, old.rank); assert.equal(cleanProgress({ rank: 7, wins: { 'pip|hard': 50 } }).rank, 7);
 });

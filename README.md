@@ -41,7 +41,8 @@ The game opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11. The Wi
 | `src/themes/` | Everything that belongs to a theme: cast, sprites and backgrounds (see Themes below) |
 | `src/shared/lessons.js` | The tutorial: every line, board and goal, in order |
 | `src/shared/campaign.js` | Story: order of battles and difficulty curve |
-| `src/shared/adventure.js` | Adventure: 8 random rounds, stars, prices and difficulty curve |
+| `src/shared/adventure.js` | Adventure: seven random rivals and the boss, difficulty curve |
+| `src/shared/stars.js`, `rank.js` | Stars for a battle's score, and the player's rank |
 | `src/shared/perks.js` | Adventure perks: every line, tier and effect |
 | `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
 | `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
@@ -97,12 +98,19 @@ CPU wins are kept for each difficulty on the player's device.
 **Story** is a fixed climb: your seven rivals, then Mossgrin, with a victory scene for each character
 (`endings.js` in the theme folder). Lose as often as you like.
 
-**Adventure** is 8 rounds against random rivals. Every win offers three perks to choose from; Mossgrin can turn up from
-round 6. Runs, and the perks on offer, are saved.
+**Adventure** is seven random rivals and then Mossgrin. Every win offers three perks to choose from. A lost round can be
+tried again. Runs, and the perks on offer, are saved.
 
-Score is money here. A win earns one to three stars (`GOALS` in `src/shared/adventure.js`, higher every round), and stars
-buy new choices, a second perk, or another try after a loss. Each try costs one star more than the last, and a loss you
-cannot pay for ends the run. Giving up a round counts as losing it.
+**Mossgrin** ends both. `BOSS_RULES` in `src/shared/campaign.js` makes him the Medium CPU on Easy and the Hard CPU on
+Medium. On Hard he is stronger still, and up to three times a battle, at least 8 seconds apart, his rows bring a Petrify
+tile: it turns every block on your board to stone, so the first try to move one only cracks it free. Finishing Story on
+Hard makes him a playable character (`bossOpen` in `src/shared/unlocks.js`). Nothing in the game says so beforehand.
+
+**Stars**: a win earns one to three for its score (`src/shared/stars.js`). They are shown after the battle and buy nothing.
+
+**Rank** (`src/shared/rank.js`) runs from Wood 5 to Diamond 1, 100 points a step. A win is worth more on higher
+difficulties, for more stars, for longer chains and against Mossgrin; a loss costs a little but never your metal. Easy and
+Medium stop at Gold 3, and Diamond 1 needs Mossgrin beaten on Hard. Online matches do not count.
 
 There are 30 perks in 14 lines of one to three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
 the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board

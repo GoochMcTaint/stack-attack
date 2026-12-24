@@ -18,6 +18,7 @@ export class Board {
     this.baseLevel = level; // speed level the match starts at
     this.mods = { ...C.MODS }; this.wards = 0; // perks, see MODS
     this.extra = 0; this.bonded = 0; this.waited = 0; this.eaten = 0; // attack points from bonded matches, how many so far, ticks since raising, stone broken
+    this.petrify = 0; this.petrifyAt = 0; // the boss on Hard: Petrify tiles left to appear, and when the next one may
     this.boost = 0; // extra attack points per combo or chain, for campaign rivals
     this.rng = new Rng(seed);
     this.garbageRng = new Rng(seed ^ 0x5bd1e995);
@@ -65,7 +66,7 @@ export class Board {
   setMods(mods) {
     Object.assign(this.mods, mods);
     this.wards = this.mods.ward;
-    if (this.mods.luck > 1) this.held = this.powerRng.int(C.POWERS.length);
+    if (this.mods.luck > 1) this.held = this.powerRng.int(C.COMMON_POWERS);
   }
 
   block(c, ch = 0) { return { c, s: IDLE, t: 0, ch, dx: 0, dy: 0 }; }
@@ -107,7 +108,9 @@ export class Board {
     if (--this.powerIn <= 0) {
       const [lo, hi] = [C.POWER_ROWS, [1, 3], [1, 2]][this.mods.luck];
       this.powerIn = lo + pr.int(hi - lo + 1);
-      row[pr.int(COLS)] = C.POWER_BASE + pr.int(C.POWERS.length);
+      let kind = pr.int(C.COMMON_POWERS);
+      if (this.petrify > 0 && this.tick >= this.petrifyAt) { kind = C.POWERS.indexOf('petrify'); this.petrify--; this.petrifyAt = this.tick + C.PETRIFY_GAP; }
+      row[pr.int(COLS)] = C.POWER_BASE + kind;
     }
     return row;
   }
@@ -190,6 +193,10 @@ export class Board {
     if (a?.v || b?.v) { this.events.push({ type: 'stuck', y: a?.v ? y : y2 }); return; }
     const free = (k) => !k || (!k.g && k.s === IDLE);
     if (!free(a) || !free(b) || (!a && !b)) return;
+    if (a?.rock || b?.rock) { // petrified: the first try only cracks the stone off
+      for (const [k, cx, cy] of [[a, x, y], [b, x2, y2]]) if (k?.rock) { k.rock = false; this.events.push({ type: 'chip', x: cx, y: cy }); }
+      return;
+    }
     if (vertical && (!a || !b)) return; // a block lifted into empty space would only fall back
     const dx = x2 - x, dy = y2 - y;
     this.grid[y][x] = b;
@@ -213,7 +220,7 @@ export class Board {
   // Stone Eater: enough broken stone turns into a power-up, once there is room for it.
   feed() {
     if (!this.mods.eater || this.eaten < this.mods.eater || this.held !== null) return;
-    this.eaten = 0; this.held = this.powerRng.int(C.POWERS.length); this.events.push({ type: 'perk', id: 'eater' });
+    this.eaten = 0; this.held = this.powerRng.int(C.COMMON_POWERS); this.events.push({ type: 'perk', id: 'eater' });
   }
 
   // A rival's power-up takes effect after its flight.
@@ -232,6 +239,7 @@ export class Board {
       if (name === 'freeze') this.freeze = C.FREEZE_TICKS;
       if (name === 'surge') { this.surge = C.SURGE_TICKS; this.stop = 0; }
       if (name === 'scramble') this.scramble();
+      if (name === 'petrify') for (const row of this.grid) for (const k of row) if (k && !k.g && k.s !== CLEAR) k.rock = true;
       if (name === 'colorblind') this.gray = C.COLORBLIND_TICKS;
       this.events.push({ type: 'hit', kind });
     }
@@ -610,7 +618,7 @@ export class Board {
     for (const row of this.grid) for (const k of row) {
       if (!k) add(-1);
       else if (k.g) { add(1000 + k.g); add(k.s * 16 + k.t); }
-      else { add(k.c + k.s * 32 + k.t * 256 + k.ch * 65536); if (k.v) add(k.v); }
+      else { add(k.c + k.s * 32 + k.t * 256 + k.ch * 65536); if (k.v) add(k.v); if (k.rock) add(7); }
     }
     for (const v of [this.cursor.x, this.cursor.y, this.cursor.vertical, this.riseAcc, this.topTimer,
       this.stop, this.raising, this.chain, this.points, this.rng.s, this.garbageRng.s, this.incoming.length, this.dead, this.repeat,

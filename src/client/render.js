@@ -131,6 +131,7 @@ export class Renderer {
         if (e.type === 'ball') { this.banner[i] = { kind: C.POWERS.indexOf('pinball'), t: 0, life: 40 }; this.shout[i] = 40; }
         if (e.type === 'ping' && e.hit && !this.calm) this.shake[i] = Math.max(this.shake[i], 5);
         if (e.type === 'stuck') { this.tug[i] = 16; this.tugY[i] = e.y; }
+        if (e.type === 'chip') this.fx[i].push({ kind: 'chip', x: e.x, y: e.y, born, t: 0, life: 26 });
         if (e.type === 'free') this.fx[i].push({ kind: 'snip', x: e.x, y: e.y, born, t: 0, life: 40 });
         if (e.type === 'bomb') { this.bombs[i] = { x: e.x, y: e.y, w: e.w, h: e.h, born, t: 0 }; this.shout[i] = 40; }
         if (e.type === 'perk') { this.fx[i].push({ kind: 'card', text: { ward: 'Blocked', encore: 'Encore', eater: 'Stone Eater', bond: 'Bond', patience: `Patience +${e.n}` }[e.id], wide: true, color: '#7a3fd0', x: 3.5, y: 13, born, t: 0, life: 75 }); this.shout[i] = 50; }
@@ -242,7 +243,7 @@ export class Renderer {
     g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip();
     // Colorblind: gray tiles, flickering back to color at the end.
     const gray = b.gray > 0 && match.winner === null && (this.calm || b.gray > 42 || Math.floor(b.gray / 6) % 2 === 0);
-    const tileOf = (c, scared) => (gray ? this.sprites.gray(c, scared ? 'scared' : 'normal') : this.sprites.block(c, scared));
+    const tileOf = (c, scared, rock) => (rock ? this.sprites.rock(c) : (gray ? this.sprites.gray(c, scared ? 'scared' : 'normal') : this.sprites.block(c, scared)));
     // The next row, dimmed until it arrives.
     for (let x = 0; x < COLS; x++) g.drawImage(tileOf(b.nextRow[x], false), px(x), py(-1), s, s);
     g.fillStyle = '#0b2b33b0'; g.fillRect(w.x, py(-1), bw, s);
@@ -277,7 +278,7 @@ export class Renderer {
         else if (T.face) { if (k.c < C.POWER_BASE) sprite = gray ? this.sprites.gray(k.c, 'happy') : this.sprites.happy(k.c); const near = k.t - k.p; if (near < 5 && !this.calm) sx = sy = 1 + (5 - near) * 0.045; }
       }
       const X = px(x + dx) + s * (1 - sx) / 2, Y = py(y + dy) + s * (1 - sy); // squash from the base
-      g.drawImage(sprite || tileOf(k.c, !!scared), X, Y, s * sx, s * sy);
+      g.drawImage(sprite || tileOf(k.c, !!scared, k.rock), X, Y, s * sx, s * sy);
       if (k.c >= C.POWER_BASE && k.s !== CLEAR) { // power-ups glow so they stand out in the stack
         const q = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.age * 0.13);
         g.strokeStyle = '#ffffff'; g.globalAlpha = 0.35 + q * 0.6; g.lineWidth = s * (0.08 + q * 0.1); g.beginPath(); g.rect(X - s * 0.02, Y - s * 0.02, s * 1.04, s * 1.04); g.stroke(); g.globalAlpha = 1;
@@ -309,6 +310,11 @@ export class Renderer {
     if (b.topTimer > 0 && b.topTimer % 20 < 10) { g.fillStyle = '#ef5a3c55'; g.fillRect(w.x, w.y, bw, bh); }
 
     for (const f of this.fx[i]) {
+      if (f.kind === 'chip') { // stone flaking off a petrified block
+        const p = f.t / f.life, u = Math.max(1, Math.round(s * this.dpr / 16)) / this.dpr, cx = px(f.x + 0.5), cy = py(f.y + b.rowsRisen - f.born - 0.5);
+        for (let k = 0; k < 10; k++) { const a = k * 0.628 + 0.3, d = s * (0.3 + p * (0.5 + k % 3 * 0.25)), z = u * (3 + k % 3) * (1 - p * 0.6); g.fillStyle = k % 2 ? '#98a1ae' : '#59616e'; g.fillRect(cx + Math.cos(a) * d - z / 2, cy + Math.sin(a) * d + p * p * s * 1.4 - z / 2, z, z); }
+        continue;
+      }
       if (f.kind === 'snip') { // cut vines: a flash, then leaves and stems fly off
         const p = f.t / f.life, cx = px(f.x + 0.5), cy = py(f.y + b.rowsRisen - f.born - 0.5);
         if (p < 0.25) { g.globalAlpha = 1 - p * 4; box(g, cx - s / 2, cy - s / 2, s, s, 0, '#e9ffd0'); }

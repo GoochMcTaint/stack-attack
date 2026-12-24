@@ -13,4 +13,5 @@ export const POWER_LOOK = [ // same order as POWERS in config.js
   { name: 'Vines', hit: 'Tangled!', mine: false, about: 'Ties up a whole row of your rival’s board. Those blocks cannot be swapped or matched until your rival makes a match right above or below them.', color: '#8fe05a', deep: '#2c7a2a' },
   { name: 'Colorblind', hit: 'Colorblind!', mine: false, about: 'Turns every tile on your rival’s board black and white for 6 seconds. They have to go by the faces alone.', color: '#ffffff', deep: '#4a4a58' },
   { name: 'Pinball', hit: 'Pinball!', mine: true, about: 'Drops a steel ball onto your board. It bounces around for 5 seconds or until it has smashed 10 blocks, and cracks any stone it hits.', color: '#ffb0d8', deep: '#8c2266' },
+  { name: 'Petrify', hit: 'Petrified!', mine: false, secret: true, about: '', color: '#dfe4ea', deep: '#4d5562' }, // the boss’s own: kept off the Powers page
 ];

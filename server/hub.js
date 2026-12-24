@@ -1,7 +1,7 @@
 import { Matchmaker } from './matchmaking.js';
 import { RatingStore, rate } from './ratings.js';
 import { Room } from './room.js';
-import { isPlayable } from '../src/shared/roster.js';
+import { canPlay } from '../src/shared/roster.js';
 import { cleanWear } from '../src/shared/items.js';
 import { PROTOCOL } from '../src/net/protocol.js';
 
@@ -42,7 +42,7 @@ export class Hub {
     if (m.t === 'browse') { c.browsing = true; return c.send(this.list()); }
     if (m.t === 'leave') return this.idle(c);
     // Everything below puts the player in line for a match, so a character is required.
-    if (!isPlayable(m.char)) return c.send({ t: 'error', text: 'Pick a character first.' });
+    if (!canPlay(m.char)) return c.send({ t: 'error', text: 'Pick a character first.' });
     c.char = m.char; c.wear = cleanWear(m.wear);
     if (m.t === 'open') {
       this.idle(c);

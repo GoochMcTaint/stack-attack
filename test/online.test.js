@@ -80,14 +80,14 @@ test('lobby: one player opens, the other sees it and joins; friendly, not rated'
   assert.equal(a.winner, b.winner); assert.equal(a.rated, false); assert.equal(a.change, 0);
 });
 
-test('hub: rejects the boss, dead lobbies, old versions; clears a lobby when its host leaves', () => {
+test('hub: rejects unknown characters, dead lobbies, old versions; clears a lobby when its host leaves', () => {
   const hub = new Hub(), log = [];
   const join = (id) => hub.connect((m) => log.push([id, m.t, m.text || m.code]), () => log.push([id, 'closed']));
   const old = join('old'); old.message({ t: 'hello', v: 1 });
   assert.equal(log.at(-1)[1], 'closed');
   const a = join('a'), b = join('b');
   a.message({ t: 'hello', v: PROTOCOL }); b.message({ t: 'hello', v: PROTOCOL });
-  a.message({ t: 'open', char: 'mossgrin' }); assert.match(log.at(-1)[2], /character/);
+  a.message({ t: 'open', char: 'nobody' }); assert.match(log.at(-1)[2], /character/);
   a.message({ t: 'open', char: 'pip' }); assert.equal(hub.lobbies.size, 1);
   a.closed(); assert.equal(hub.lobbies.size, 0);
   b.message({ t: 'join', code: 'ZZZZ', char: 'pip' }); assert.match(log.at(-1)[2], /no longer open/);

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRun, cleanRun, roundBattle, roundDone, takePerk, retry, reroll, second, canSecond, goals, starsFor, retryCost, START_STARS, ROUNDS, BOSS_FROM } from '../src/shared/adventure.js';
+import { newRun, cleanRun, roundBattle, roundDone, takePerk, goals, ROUNDS } from '../src/shared/adventure.js';
 import { LINES, PERK_COUNT, apply, offer, cleanPerks } from '../src/shared/perks.js';
+import { starsFor } from '../src/shared/stars.js';
 import { PLAYABLE, BOSS } from '../src/shared/roster.js';
 import { Rng } from '../src/core/rng.js';
 import { Match } from '../src/core/match.js';
 import { Bot } from '../src/ai/bot.js';
-import { BTN, MODS, COUNTDOWN_TICKS } from '../src/core/config.js';
+import { BTN, MODS, COUNTDOWN_TICKS, POWERS, POWER_BASE, PETRIFY_GAP } from '../src/core/config.js';
 
 const board = (mods, seed = 5) => { const m = new Match(seed, { level: 1, mods }); while (m.tick < COUNTDOWN_TICKS) m.step(0, 0); return [m, m.boards[0]]; };
 const seen = (m, b, type, ticks, bits = 0) => { for (let i = 0; i < ticks; i++) { m.step(i ? 0 : bits, 0); if (b.events.some((e) => e.type === type)) return true; b.events = []; } return false; };
@@ -28,40 +29,50 @@ test('offers: three different perks, upgrades only for what you own, one tier at
   assert.deepEqual(offer(Object.fromEntries(LINES.map((l) => [l.id, l.tiers.length])), rng), []);
 });
 
-test('a run: 8 rivals, never yourself, no quick repeats, the idol only late', () => {
+test('a run: 8 rivals, never yourself, no quick repeats, Mossgrin always last', () => {
   const met = new Set();
   for (let s = 1; s < 200; s++) {
     const { rivals } = newRun('pip', 'medium', s); assert.equal(rivals.length, ROUNDS); assert.ok(!rivals.includes('pip'));
-    rivals.forEach((id, i) => { met.add(id); if (i) assert.notEqual(id, rivals[i - 1]); if (id === BOSS.id) assert.ok(i + 1 >= BOSS_FROM); });
-    assert.ok(rivals.filter((id) => id === BOSS.id).length <= 1);
+    rivals.forEach((id, i) => { met.add(id); if (i) assert.notEqual(id, rivals[i - 1]); });
+    assert.equal(rivals.indexOf(BOSS.id), ROUNDS - 1);
   }
   assert.equal(met.size, PLAYABLE.length); // everyone but you, and the idol
 });
 
-test('a run: score earns stars, and it survives saving at any point', () => {
+test('a run: wins bring a perk, losses cost only a try, and it survives saving at any point', () => {
   const r = newRun('zuzu', 'hard', 9), again = () => assert.deepEqual(cleanRun(JSON.parse(JSON.stringify(r))), r);
-  again(); const [two, three] = goals(r); assert.deepEqual([0, two - 1, two, three].map((s) => starsFor(r, s)), [1, 1, 2, 3]);
+  again(); assert.equal(roundDone(r, false, 1e6), 'retry'); assert.deepEqual([r.score, r.round, r.stars, r.tries], [0, 0, 0, 1]);
   let skill = -9, last = 0;
   for (let i = 1; i < ROUNDS; i++) {
-    const b = roundBattle(r), had = r.stars; assert.ok(b.skill > skill); skill = b.skill; assert.ok(goals(r)[0] > last); last = goals(r)[0];
-    assert.equal(roundDone(r, true, goals(r)[0]), 'perk'); assert.equal(r.stars, had + 2); again(); assert.ok(!takePerk(r, 'nope')); const id = r.offer[0], was = r.perks[id] || 0; assert.ok(takePerk(r, id, 3)); assert.equal(r.perks[id], was + 1); if (id === 'bond' && !was) assert.equal(r.bond, 3); assert.ok(!takePerk(r, id), 'one per win'); again();
+    const b = roundBattle(r); assert.ok(b.skill > skill); assert.ok(!b.boss && !b.petrify); skill = b.skill; assert.ok(goals(r)[0] > last); last = goals(r)[0];
+    assert.equal(roundDone(r, true, last), 'perk'); again(); assert.ok(!takePerk(r, 'nope')); const id = r.offer[0], was = r.perks[id] || 0; assert.ok(takePerk(r, id, 3)); assert.equal(r.perks[id], was + 1); if (id === 'bond' && !was) assert.equal(r.bond, 3); assert.ok(!takePerk(r, id), 'one per win'); again();
   }
-  assert.equal(roundDone(r, true, 0), 'won'); assert.equal(r.earned, ROUNDS * 2 - 1); assert.equal(cleanRun(r), null);
-  for (const bad of [null, {}, { ...newRun('pip', 'easy', 1), hero: 'x' }]) assert.equal(cleanRun(bad), null);
+  const b = roundBattle(r); assert.ok(b.boss && b.petrify && b.skill > skill);
+  assert.equal(roundDone(r, true, 0), 'won'); assert.equal(r.stars, ROUNDS * 2 - 1); assert.equal(cleanRun(r), null);
+  assert.ok(cleanRun({ ...newRun(BOSS.id, 'easy', 1) }), 'Mossgrin can play too'); for (const bad of [null, {}, { ...newRun('pip', 'easy', 1), hero: 'x' }]) assert.equal(cleanRun(bad), null);
 });
 
-test('stars buy new choices, a second perk and another try, and nothing is free', () => {
-  const r = newRun('pip', 'easy', 4), again = () => assert.deepEqual(cleanRun(JSON.parse(JSON.stringify(r))), r);
-  assert.ok(!retry(r)); assert.equal(roundDone(r, false, 1e6), 'retry'); assert.equal(r.score, 0); again(); assert.ok(retry(r)); assert.equal(r.stars, 0); assert.ok(!r.down); assert.equal(retryCost(r), 3);
-  assert.equal(roundDone({ ...r }, false, 0), 'over');
-  roundDone(r, true, 0); r.stars = 4; const first = [...r.offer]; assert.ok(reroll(r)); assert.ok(r.offer.every((id) => !first.includes(id))); again();
-  assert.ok(second(r)); assert.equal(r.stars, 0); assert.ok(!second(r)); assert.ok(!reroll(r)); again();
-  assert.ok(takePerk(r, r.offer[0])); assert.equal(r.offer.length, 2); assert.ok(!canSecond(r)); r.stars = 9; assert.ok(!second(r), 'two at most'); again(); assert.ok(takePerk(r, r.offer[0])); assert.equal(r.offer, null); again();
+test('older saves carry over: 12 rounds, lives, stars to spend', () => {
+  const old = { ...newRun('pip', 'easy', 1), lives: 2, round: 10, stars: 5, earned: 9, down: true, picks: 2, perks: { chain: 3, wind: 2, hex: 1, bomb: 1 }, offer: ['breath', 'bomb', 'slow'] }; old.rivals = ['zuzu', 'mossgrin', ...old.rivals.slice(2, 7), 'jinx', 'snaps', 'tango', 'boomer', 'zuzu'];
+  const r = cleanRun(old); assert.equal(r.rivals.length, ROUNDS); assert.equal(r.rivals.indexOf(BOSS.id), ROUNDS - 1); assert.ok(!r.rivals.includes('pip')); assert.equal(r.round, ROUNDS - 1); assert.equal(r.stars, 9); assert.deepEqual(r.perks, { bomb: 1, chain: 2 }); assert.equal(r.offer.length, 3); assert.ok(r.offer.every((id) => LINES.some((l) => l.id === id))); assert.ok(!('lives' in r));
 });
 
-test('saves from the 12-round version with lives carry over', () => {
-  const { stars, earned, tries, down, bond, picks, rolls, ...old } = newRun('pip', 'easy', 1); old.lives = 2; old.round = 10; old.rivals = [...old.rivals, 'jinx', 'snaps', 'tango', 'boomer']; old.perks = { chain: 3, wind: 2, hex: 1, bomb: 1 }; old.offer = ['breath', 'bomb', 'slow'];
-  const r = cleanRun(old); assert.equal(r.rivals.length, ROUNDS); assert.equal(r.round, ROUNDS - 1); assert.equal(r.stars, START_STARS + 2); assert.deepEqual(r.perks, { bomb: 1, chain: 2 }); assert.equal(r.offer.length, 3); assert.ok(r.offer.every((id) => LINES.some((l) => l.id === id)));
+test('stars: one for winning, two and three for the score', () => {
+  const g = goals(newRun('pip', 'medium', 1)); assert.deepEqual([0, g[0] - 1, g[0], g[1]].map((s) => starsFor(g, s)), [1, 1, 2, 3]);
+});
+
+test('Petrify: only for the boss, at most three times, never within 8 seconds, and blocks need a second tap', () => {
+  const stone = POWER_BASE + POWERS.indexOf('petrify'); let most = 0;
+  for (let s = 1; s <= 12; s++) for (const petrify of [true, false]) {
+    const m = new Match(s, { level: 5, petrify }), seen = [new Set(), new Set()], when = [], q = new Bot(1, s);
+    for (let i = 0; i < 9000 && m.winner === null; i++) { m.step(0, q.update(m.boards[1])); m.boards.forEach((b, k) => { for (const c of b.nextRow) if (c === stone && !seen[k].has(b.rowsRisen)) { seen[k].add(b.rowsRisen); if (k) when.push(m.tick); } }); if (m.boards[0].dead) break; m.boards[0].grid.forEach((r, y) => y > 6 && r.fill(null)); }
+    assert.equal(seen[0].size, 0); if (!petrify) assert.equal(when.length, 0); assert.ok(when.length <= 3); most = Math.max(most, when.length); when.forEach((t, i) => i && assert.ok(t - when[i - 1] >= PETRIFY_GAP, `${t - when[i - 1]}`));
+  }
+  assert.equal(most, 3);
+  const [m, b] = board({}); b.hitWith(POWERS.indexOf('petrify')); while (!b.grid[3][3].rock) m.step(0, 0);
+  const [l, r] = [b.grid[b.cursor.y][b.cursor.x], b.grid[b.cursor.y][b.cursor.x + 1]]; assert.ok(l.rock && r.rock);
+  m.step(BTN.SWAP, 0); assert.ok(!l.rock && !r.rock); assert.equal(b.grid[b.cursor.y][b.cursor.x], l, 'only cracked'); assert.equal(b.events.filter((e) => e.type === 'chip').length, 2);
+  m.step(0, 0); m.step(BTN.SWAP, 0); assert.equal(b.grid[b.cursor.y][b.cursor.x], r, 'the second tap moves them');
 });
 
 test('without perks a match is exactly what it always was, and perks only touch the player', () => {

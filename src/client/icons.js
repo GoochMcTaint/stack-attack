@@ -23,6 +23,9 @@ const DRAW = [
     p.part(oval(x + 9, y + 5, 4.6, 4.6), ['#8d93a6', '#5b6072', '#c9cfdd'], { outline: INK }); p.stamp(x + 6, y + 2, ['.ww', 'ww.', 'w..'], { w: '#ffffff' });
     for (const [a, b, n] of [[4, 11, 2], [1, 13, 2], [0, 9, 2]]) p.part(rect(x + a, y + b, n, n), [INK], { outline: null, shade: false });
   },
+  (p, x, y) => { // a block turning to stone
+    p.part(rect(x + 1, y + 1, 13, 13), ['#8a93a0', '#59616f', '#c0c8d2']); p.stamp(x + 3, y + 5, ['kkk...kkk', 'kok...kok', 'kkk...kkk'], { o: '#ffb02e' }); p.stamp(x + 4, y + 10, ['kkkkkkk', '.k.k.k.'], {}); p.stamp(x + 9, y + 1, ['..k', '.k.', '.kk', '..k'], {});
+  },
 ];
 // One for each line in src/shared/perks.js.
 const RED = ['#e0452e', '#9c1f22', '#ff8a70'], GOLD = ['#f0b52e', '#b0700f', '#ffe08a'], BLUE = ['#3f8fd0', '#24568c', '#8fd0f5'], GRAY = ['#a9b0bf', '#6b7284', '#dfe4ee'], GREEN = ['#4fae4a', '#2c7230', '#9be07a'];
@@ -57,6 +60,22 @@ function tile(draw) {
   p.part(rect(2, 3, 19, 17), ['#fffdf6'], flat); p.part(rect(3, 2, 17, 19), ['#fffdf6'], flat); p.part(rect(3, 20, 17, 1), ['#cfc8b8'], flat);
   draw(p, 4, 4);
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 23; c.height = 24;
+  p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
+  return c;
+}
+
+// Rank badges, 24 x 24, one for each metal in src/shared/rank.js.
+const shield = (w, tall) => join(rect(12 - w, 3, w * 2, tall - 6), poly([12 - w, tall - 4], [11 + w, tall - 4], [11.5, tall + 3]));
+const BADGE = [
+  (p) => { p.part(oval(11.5, 11.5, 9.5, 9.5), ['#a06a38', '#6d431f', '#c98f56']); for (const x of [6, 11, 16]) p.paint(rect(x, 0, 1, 24), '#6d431f'); p.part(oval(11.5, 11.5, 3, 3), ['#c98f56', '#8a5a30', '#e6b782']); },
+  (p) => { p.part(shield(8, 18), ['#c9793a', '#8a4a1c', '#f0a868']); p.part(rect(10, 6, 3, 10), ['#f0a868'], flat); p.part(rect(7, 9, 9, 3), ['#f0a868'], flat); },
+  (p) => { p.part(shield(9, 18), ['#7d8696', '#4d5564', '#aab3c0']); p.part(poly([5, 9], [18, 9], [18, 12], [5, 12]), ['#4d5564'], flat); for (const [x, y] of [[5, 5], [17, 5], [8, 15], [14, 15]]) p.part(rect(x, y, 2, 2), ['#dfe4ea'], flat); },
+  (p) => { p.part(shield(9, 18), ['#d3dae6', '#8d98ae', '#ffffff']); p.stamp(7, 6, ['....k....', '...kkk...', 'kkkkkkkkk', '.kkkkkkk.', '..kkkkk..', '.kkk.kkk.', '.k.....k.'], { k: '#5a6b96' }); },
+  (p) => { for (const s of [-1, 1]) p.part(poly([11.5 + s * 7, 6], [11.5 + s * 11, 4], [11.5 + s * 10, 11], [11.5 + s * 7, 14]), ['#ffe08a', '#d99a1c', '#fff4c4']); p.part(shield(7, 19), ['#f5bb2a', '#b57a0c', '#ffe89a']); p.stamp(7, 7, ['k...k...k', 'kk.kkk.kk', 'kkkkkkkkk', 'kkkkkkkkk', '.kkkkkkk.'], { k: '#8a4f06' }); },
+  (p) => { p.part(poly([6, 4], [17, 4], [22, 10], [12, 21], [11, 21], [1, 10]), ['#6fd8f5', '#2f93cc', '#d8f8ff']); p.paint(poly([8, 5], [15, 5], [16, 9], [7, 9]), '#b8f0ff'); p.paint(poly([7, 11], [11, 11], [11, 19]), '#a4e8fb'); for (const [x, y] of [[8, 6], [9, 6], [8, 7]]) p.set(x, y, '#ffffff'); p.paint(rect(1, 10, 22, 1), '#2f93cc'); p.stamp(18, 1, ['.w.', 'www', '.w.'], { w: '#ffffff' }); },
+];
+export function pixelRank(metal) {
+  const p = new Pixels(24), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 24; BADGE[metal](p);
   p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
   return c;
 }

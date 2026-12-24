@@ -1,14 +1,15 @@
 import { Board } from './board.js';
-import { COUNTDOWN_TICKS } from './config.js';
+import { COUNTDOWN_TICKS, PETRIFY_MAX, PETRIFY_GAP } from './config.js';
 
 // A two-player match. Same seed + same inputs = same result everywhere, which is what
 // makes headless runs, replays, lockstep multiplayer and server verification work.
 export class Match {
-  constructor(seed, { level = 1, boost = 0, mods = null } = {}) {
+  constructor(seed, { level = 1, boost = 0, mods = null, petrify = false } = {}) {
     this.seed = seed | 0;
     this.tick = 0;
     this.boards = [new Board(this.seed, level), new Board(this.seed, level)]; // same blocks for both: fair
     this.boards[1].boost = boost;
+    if (petrify) { this.boards[1].petrify = PETRIFY_MAX; this.boards[1].petrifyAt = COUNTDOWN_TICKS + PETRIFY_GAP; }
     if (mods) this.boards[0].setMods(mods); // Adventure perks, for the player only
     this.winner = null; // null while playing, then 0, 1 or 'draw'
   }

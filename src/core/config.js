@@ -79,7 +79,9 @@ export const DAS_REPEAT = 2;
 
 // Power-ups arrive as special blocks in the rising rows. A match beside one collects it.
 // In the grid their color is POWER_BASE + their place in this list; they never match each other.
-export const POWERS = ['freeze', 'bomb', 'scramble', 'surge', 'vine', 'colorblind', 'pinball'];
+export const POWERS = ['freeze', 'bomb', 'scramble', 'surge', 'vine', 'colorblind', 'pinball', 'petrify'];
+export const COMMON_POWERS = 7; // the ones anybody can find. Petrify belongs to the boss.
+export const PETRIFY_MAX = 3, PETRIFY_GAP = 480; // at most this many in a battle, and never closer together than 8 seconds
 export const POWER_BASE = 10;
 export const POWER_ROWS = [2, 4]; // a power-up arrives every 1 to 3 new rows
 export const POWER_FLIGHT_TICKS = 30; // from pressing the button to hitting the rival: a warning

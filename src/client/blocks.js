@@ -41,11 +41,20 @@ const ICONS = [ // 10 x 10, same order as POWERS in config.js
   ['.....kk...', '.kk..k....', 'kkkkkk....', '.kk.kk.kk.', '....kkkkkk', '.kk.kk.kk.', 'kkkkk.....', '.kk.kk....', '.....kk...', '......k...'],
   ['...kkkk...', '.kk..kkkk.', '.k...kkkk.', 'k....kkkkk', 'k....kkkkk', 'k....kkkkk', 'k....kkkkk', '.k...kkkk.', '.kk..kkkk.', '...kkkk...'],
   ['.....kkkk.', '....kwwkkk', '....kwkkkk', '....kkkkkk', '....kkkkkk', '.....kkkk.', 'k.........', '...k......', '.k........', '..........'],
+  ['.gggggggg.', 'gggggkgggg', 'gkkkgkkkkg', 'gkokgkkokg', 'gkkkggkkkg', 'ggggggkggg', 'gkkkkkkkkg', 'gkwkwkwkkg', 'gggggggggg', '.gggggggg.'],
 ];
 const drawPower = (kind) => art(TILE, TILE, (r) => { // black and white on purpose: it should never look like it matches a block
   tile(r, TILE, TILE, '#2a2838', '#0f0e16', '#57536e');
   r(3, 2, 10, 11, '#fffdf6'); r(2, 3, 12, 9, '#fffdf6');
-  stamp(r, 3, 2 + (kind === 3 ? 1 : 0), ICONS[kind], { k: INK, w: '#b9b3cc', o: '#ff5a2a', y: '#ffc93d' });
+  stamp(r, 3, 2 + (kind === 3 ? 1 : 0), ICONS[kind], { k: INK, w: '#b9b3cc', o: '#ff5a2a', y: '#ffc93d', g: '#8a93a0' });
+});
+// Petrified: a crust of stone with the block still showing through the middle, so its color can be read.
+const drawRock = (c) => art(TILE, TILE, (r, g) => {
+  g.drawImage(c >= 10 ? drawPower(c - 10) : drawBlock(c, 'scared'), 0, 0);
+  const [base, shade, light, crack] = STONE, far = (x, y) => Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) if (far(x, y) > 5.6 || Math.abs(x - 7.5) + Math.abs(y - 7.5) > 10 - (x + y) % 2 || (x * 7 + y * 11) % 17 === 0) r(x, y, 1, 1, (x * 3 + y * 7) % 11 === 0 ? crack : base);
+  r(0, 0, TILE, 1, light); r(0, 0, 1, TILE, light); r(0, TILE - 2, TILE, 2, shade); r(TILE - 1, 0, 1, TILE, shade);
+  for (const [x, y] of [[11, 1], [12, 2], [11, 3], [12, 4], [3, 14], [4, 13], [3, 12], [1, 6], [2, 7]]) r(x, y, 1, 1, '#3c434f');
 });
 const drawStone = (w, h) => art(w * TILE, h * TILE, (r) => {
   const W = w * TILE, H = h * TILE, [base, shade, light, crack] = STONE;
@@ -85,6 +94,7 @@ export class Sprites {
   block(color, scared) { return color >= 10 ? this.make(`p${color}`, 1, 1, () => drawPower(color - 10)) : this.make(`b${color}${scared}`, 1, 1, () => drawBlock(color, scared ? 'scared' : 'normal')); }
   gray(color, mood) { return color >= 10 ? this.block(color) : this.make(`g${color}${mood}`, 1, 1, () => drawGray(color, mood)); }
   happy(color) { return this.make(`h${color}`, 1, 1, () => drawBlock(color, 'happy')); }
+  rock(color) { return this.make(`r${color}`, 1, 1, () => drawRock(color)); }
   stone(w, h) { return this.make(`s${w}x${h}`, w, h, () => drawStone(w, h)); }
   icon(kind) { return this.make(`i${kind}`, 1, 1, () => pixelPower(kind)); } // the detailed one, for large sizes
 }

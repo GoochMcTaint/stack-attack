@@ -1,7 +1,7 @@
 import { LockstepSession } from './lockstep.js';
 import { TIMINGS, RULES, BTN_MASK } from '../core/config.js';
 import { PROTOCOL } from './protocol.js';
-import { isPlayable } from '../shared/roster.js';
+import { canPlay } from '../shared/roster.js';
 import { cleanWear } from '../shared/items.js';
 
 // Player-to-player lobbies for the claude.ai page, where there is no match server to reach.
@@ -67,7 +67,7 @@ export class RoomClient {
     if (this.code) this.host(others);
     if (this.join_) this.asGuest(others.find((p) => p.peer === this.join_.to));
     if (this.game && !this.game.over) return;
-    const list = others.filter((p) => p.presence.l?.v === PROTOCOL && /^[A-Z]{4}$/.test(p.presence.l.code) && isPlayable(p.presence.l.char))
+    const list = others.filter((p) => p.presence.l?.v === PROTOCOL && /^[A-Z]{4}$/.test(p.presence.l.code) && canPlay(p.presence.l.char))
       .map(({ presence: { l } }) => ({ code: l.code, name: text(l.name, 16), char: l.char }));
     const key = JSON.stringify(list);
     if (key !== this.shown) { this.shown = key; this.on.lobbies?.(list); }
@@ -75,7 +75,7 @@ export class RoomClient {
 
   // Host: answer the first person who asks, time the round trip, then start.
   host(others) {
-    const ask = (p) => p?.presence.j?.to === this.me && p.presence.j.code === this.code && isPlayable(p.presence.j.char);
+    const ask = (p) => p?.presence.j?.to === this.me && p.presence.j.code === this.code && canPlay(p.presence.j.char);
     if (this.guest && (!ask(others.find((p) => p.peer === this.guest.peer)) || this.now() - this.guest.at > JOIN_WAIT)) { this.guest = null; this.say({ o: null }); }
     if (!this.guest) {
       const p = others.find(ask);
@@ -112,7 +112,7 @@ export class RoomClient {
     for (const b of this.session.match.boards) b.T = TIMINGS[m.timing] || TIMINGS.classic;
     if (side) this.say({ j: null });
     this.publish();
-    this.on.start?.(this.session, { side, rated: false, chars: m.chars.map((c) => (isPlayable(c) ? c : 'pip')), wear: [0, 1].map((i) => cleanWear(m.wear?.[i])), opponent: text(m.names[1 - side], 16) });
+    this.on.start?.(this.session, { side, rated: false, chars: m.chars.map((c) => (canPlay(c) ? c : 'pip')), wear: [0, 1].map((i) => cleanWear(m.wear?.[i])), opponent: text(m.names[1 - side], 16) });
   }
   publish() {
     const g = this.game;
