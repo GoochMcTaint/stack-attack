@@ -43,6 +43,7 @@ const PERK = {
   eater: (p, x, y) => { p.part(cut(oval(x + 6, y + 7, 6.6, 6.6), poly([x + 6, y + 7], [x + 15, y + 1], [x + 15, y + 13])), GREEN); p.set(x + 6, y + 3, INK); p.set(x + 7, y + 3, INK); p.set(x + 6, y + 4, INK); p.set(x + 7, y + 4, INK); p.part(rect(x + 11, y + 5, 4, 4), GRAY); },
   stand: (p, x, y) => { p.part(rect(x, y + 1, 15, 2), RED); for (const [a, h] of [[1, 6], [6, 9], [11, 5]]) p.part(rect(x + a, y + 14 - h, 3, h), GOLD); p.part(tube(0.7, [x + 4, y + 8], [x + 7, y + 4], [x + 10, y + 8]), ['#fffdf6'], { shade: false }); },
   patience: (p, x, y) => { p.part(rect(x + 2, y, 11, 2), GOLD); p.part(rect(x + 2, y + 13, 11, 2), GOLD); p.part(poly([x + 3, y + 2], [x + 11, y + 2], [x + 8, y + 7], [x + 11, y + 12], [x + 3, y + 12], [x + 6, y + 7]), ['#e9f4ff', '#b8cfe6', '#ffffff']); p.part(join(poly([x + 5, y + 4], [x + 9, y + 4], [x + 7, y + 7]), rect(x + 4, y + 10, 7, 3)), ['#a04de8'], { outline: null }); },
+  death: (p, x, y) => { p.part(join(oval(x + 7, y + 6, 6.4, 6), rect(x + 3, y + 9, 9, 5)), ['#f4f1e8', '#b9b3a4', '#ffffff']); for (const a of [3, 9]) p.part(rect(x + a, y + 5, 3, 4), [INK], flat); p.part(rect(x + 7, y + 9, 1, 2), [INK], flat); for (const a of [5, 7, 9]) p.part(rect(x + a, y + 12, 1, 2), [INK], flat); p.stamp(x + 9, y - 1, ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'], { r: '#ff4a3a' }); },
   glass: (p, x, y) => { p.part(tube(3, [x + 4, y + 9], [x + 11, y + 4]), ['#8fd8f0', '#4a98bd', '#e4faff']); p.part(oval(x + 12, y + 3, 1.6, 2), ['#2a4a66'], flat); p.part(tube(0.4, [x + 6, y + 6], [x + 7, y + 8], [x + 9, y + 8]), ['#ffffff'], flat); p.part(oval(x + 4, y + 12, 2.6, 2.6), ['#c98a4a', '#8a5526', '#edbd82']); },
 };
 const STAR = ['.....k.....', '....kyk....', '....kyk....', 'kkkkyyykkkk', 'kywyyyyyyok', '.kywyyyyok.', '..kyyyyok..', '..kyyyyok..', '.kyyokyyok.', '.kyok.kyok.', '.kkk...kkk.'];
@@ -76,6 +77,19 @@ const BADGE = [
 ];
 export function pixelRank(metal) {
   const p = new Pixels(24), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 24; BADGE[metal](p);
+  p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
+  return c;
+}
+
+// Face buttons of a controller, by the name padName gives them.
+const FACE = {
+  Y: ['k...k', '.k.k.', '..k..', '..k..', '..k..'], X: ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'], Triangle: ['..k..', '.k.k.', '.k.k.', 'k...k', 'kkkkk'],
+  B: ['kkkk.', 'k...k', 'kkkk.', 'k...k', 'kkkk.'], A: ['.kkk.', 'k...k', 'kkkkk', 'k...k', 'k...k'], Circle: ['.kkk.', 'k...k', 'k...k', 'k...k', '.kkk.'],
+};
+const FACE_COLOR = { Y: ['#ffc93d', '#c98a10', '#ffe99a'], B: ['#ff7a62', '#b5361d', '#ffb3a0'], Circle: ['#ff9a8a', '#c2504a', '#ffc9c0'] };
+export function pixelButton(name) {
+  const p = new Pixels(13), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 13;
+  p.part(oval(6, 6, 5, 5), FACE_COLOR[name] || ['#e9e4f5', '#a59dc4', '#ffffff']); p.stamp(4, 4, FACE[name] || FACE.Y, {});
   p.p.forEach((color, i) => { if (color) { g.fillStyle = color; g.fillRect(i % SIZE, Math.floor(i / SIZE), 1, 1); } });
   return c;
 }

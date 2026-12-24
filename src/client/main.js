@@ -1,6 +1,7 @@
 import { Match } from '../core/match.js';
+import { IDLE, FALL } from '../core/board.js';
 import { Bot } from '../ai/bot.js';
-import { BTN, TICKS_PER_SECOND, COUNTDOWN_TICKS, COLORS } from '../core/config.js';
+import { BTN, TICKS_PER_SECOND, COUNTDOWN_TICKS, COLORS, ROWS, START_ROWS } from '../core/config.js';
 import { OnlineClient } from '../net/client.js';
 import { RoomClient, findRoom } from '../net/room.js';
 import { PLAYABLE, BOSS, who, canPlay } from '../shared/roster.js';
@@ -10,7 +11,7 @@ import { LINES, perkName, perkText } from '../shared/perks.js';
 import { starGoals, starsFor } from '../shared/stars.js';
 import { rankOf, rankHint } from '../shared/rank.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
-import { Audio, soundEvents } from './audio.js';
+import { Audio, soundEvents, BATTLE_SONGS } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
 import { Renderer } from './render.js';
 import { MenuArt } from './title.js';
@@ -21,7 +22,7 @@ import { cleanProgress, battleDone, storyDone, bossOpen, bossBeaten, toward, des
 import { HEAD } from './pixels.js';
 import { PALETTE, drawBlock } from './blocks.js';
 import { POWER_LOOK } from './sprites.js';
-import { pixelPower, pixelPerk, pixelStar, pixelRank } from './icons.js';
+import { pixelPower, pixelPerk, pixelStar, pixelRank, pixelButton } from './icons.js';
 import { paintStars, landed, showTime } from './starshow.js';
 import { endingOf, paintEnding } from './ending.js';
 import { SERVER_URL } from './settings.js';
@@ -60,12 +61,12 @@ export function createApp() {
   let campaign = null, current = null; // current: { rival, skill, level, boost, boss }
   let journey = null, walkedTo = ''; // the walk to the next rival, and the last one finished
   let shownAt = 0, device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'; // device: what the player last used
-  let overAt = 0, splash = null, online = null, serverResult = null, optionsFrom = 'title', dangerFor = 0;
+  let overAt = 0, splash = null, online = null, serverResult = null, optionsFrom = 'title', tune = null;
 
   // ---- screens -----------------------------------------------------------
   const BACK = {
-    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(savedGame() ? 'saveMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
-    options: () => show(optionsFrom), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
+    modes: () => toTitle(), powers: () => show(powersFrom), select: () => show('quickMenu'), levelMenu: () => show(savedGame() ? 'saveMenu' : 'modes'), profile: () => show('title'), quickMenu: () => show('modes'), saveMenu: () => show('modes'), welcome: () => toTitle(), perkPick: () => ($('perkCards').className === 'colors' ? pickPerk() : toTitle()), runEnd: () => toTitle(), lobby: () => { hangUp(); show('quickMenu'); },
+    options: () => show(optionsFrom), wiping: () => show('options'), bye: () => toTitle(), waiting: () => stopWaiting(), pause: () => togglePause(), ladder: () => toTitle(),
   };
 
   function show(id) {
@@ -73,11 +74,37 @@ export function createApp() {
     $('panel').hidden = !id;
     for (const s of $('panel').children) s.hidden = s.id !== id;
     if (!id) { document.activeElement?.blur(); return; }
-    $('panel').scrollTop = 0;
-    if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); }
+    $('panel').scrollTop = 0; fit();
+    if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
-    const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find((b) => b.offsetParent);
+    const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find(seen);
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
+  }
+
+  const seen = (el) => el.getClientRects().length > 0; // on screen. offsetParent would miss fixed ones, such as the profile button
+  // Nobody should have to scroll on a wide screen: a page that is too tall is shrunk until it fits.
+  function fit() {
+    const el = app.screen && $(app.screen);
+    if (!el || el.classList.contains('bare') || app.screen === 'ladder') return;
+    el.style.zoom = '';
+    if (innerWidth < innerHeight) return;
+    for (let i = 0, z = 1; i < 4; i++) { // narrower text wraps differently, so look again after each step
+      const over = el.getBoundingClientRect().height / ($('panel').clientHeight - 28);
+      if (over <= 1 || z <= 0.6) return;
+      z = Math.max(0.6, z / over - 0.004); el.style.zoom = z;
+    }
+  }
+  addEventListener('resize', fit);
+  // On a controller the top face button opens the profile, and the button shows which one that is.
+  function topButton() { $('meTop').replaceChildren(...(device === 'pad' ? [pixelButton(padName(3, input.family))] : [])); quitButton(); }
+  // In the tutorial, holding the right face button for three seconds quits. The button fills up meanwhile.
+  const HOLD = 3000;
+  let heldFrom = 0;
+  function quitButton() { const b = $('coachQuit'); if (device === 'pad') b.replaceChildren('Hold ', pixelButton(padName(1, input.family)), ' to quit'); else b.textContent = 'Quit'; b.style.setProperty('--held', 0); heldFrom = 0; }
+  function holdToQuit(down) {
+    if (!down) heldFrom = 0; else heldFrom ||= performance.now();
+    const f = down ? Math.min(1, (performance.now() - heldFrom) / HOLD) : 0; $('coachQuit').style.setProperty('--held', f);
+    if (f >= 1) { heldFrom = 0; endTutorial(false); }
   }
 
   function toTitle() { hangUp(); walkedTo = ''; hero = mine; app.mode = 'menu'; app.match = null; art.replay(); audio.setSong('menu', 0); show('title'); }
@@ -169,7 +196,7 @@ export function createApp() {
     $('itemHow').textContent = !item ? '' : locked ? `To unlock: ${describe(item.unlock)}${need > 1 ? ` (${points(Math.min(have, need))} of ${points(need)})` : ''}` : `Unlocked: ${describe(item.unlock)}`;
     $('itemHow').classList.toggle('locked', locked);
     $('itemName').textContent = item ? item.name : empty ? 'Coming soon' : 'None'; $('itemCount').textContent = empty ? '' : `${locked ? 'Locked, ' : ''}${at + 1} of ${list.length}`;
-    $('prevItem').disabled = $('nextItem').disabled = empty;
+    $('prevItem').disabled = $('nextItem').disabled = empty; fit();
   }
   $('slots').replaceChildren(...SLOTS.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.slot = id; b.textContent = name; b.onclick = () => { slot = id; at = wornAt(); paintProfile(); }; return b; }));
   $('prevItem').onclick = () => browse(-1); $('nextItem').onclick = $('thisItem').onclick = () => browse(1);
@@ -222,7 +249,7 @@ export function createApp() {
   const perkArt = Object.fromEntries(LINES.map((l) => [l.id, pixelPerk(l.id)]));
   const perkChips = () => LINES.filter((l) => run.perks[l.id]).map((l) => {
     const s = document.createElement('span'), t = run.perks[l.id], n = document.createElement('i'); n.textContent = t; n.ariaHidden = 'true';
-    s.title = s.ariaLabel = `${perkName(l.id, t)}: ${perkText(l.id, t)}`; s.role = 'img'; s.append(copy(perkArt[l.id]), n); if (l.id === 'bond') { n.style.background = PALETTE[run.bond].base; s.title += ` (${COLORS[run.bond]})`; } return s;
+    s.title = s.ariaLabel = `${perkName(l.id, t)}: ${perkText(l.id, t)}`; s.role = 'img'; s.append(copy(perkArt[l.id]), n); if (l.id === 'death' && run.cheated) { s.className = 'spent'; s.title = s.ariaLabel = 'Cheat Death: used'; } if (l.id === 'bond') { n.style.background = PALETTE[run.bond].base; s.title += ` (${COLORS[run.bond]})`; } return s;
   });
   function pickPerk() {
     $('toast').hidden = true;
@@ -243,10 +270,11 @@ export function createApp() {
     $('perkCards').replaceChildren(...COLORS.map((c, i) => { const b = document.createElement('b'); b.textContent = title(c); return card([drawBlock(i, 'normal'), b], () => took('bond', i)); }));
     show('perkPick');
   }
-  function runWon() {
+  function runOver(won) {
     app.mode = 'over'; app.match = null; cheer = 0;
-    $('runVerdict').textContent = `All ${ROUNDS} rounds won!`; $('runFinal').textContent = `Score ${points(run.score)}${runBest ? ', a new best' : ''}`;
-    $('runText').textContent = `${who(hero).name} beat everyone on ${title(run.level)}, ${run.tries ? `with ${run.tries} extra ${run.tries === 1 ? 'try' : 'tries'}` : 'without losing once'}, and earned ${run.stars} of ${ROUNDS * 3} stars.`;
+    $('runVerdict').textContent = won ? `All ${ROUNDS} rounds won!` : 'The run is over'; $('runFinal').textContent = `Score ${points(run.score)}${runBest ? ', a new best' : ''}`;
+    $('runText').textContent = won ? `${who(hero).name} beat everyone on ${title(run.level)}${run.cheated ? ', cheating death once,' : ' without losing once'} and earned ${run.stars} of ${ROUNDS * 3} stars.` : `${who(hero).name} won ${run.round} of ${ROUNDS} rounds on ${title(run.level)}. ${who(run.rivals[run.round]).name} had the last word.`;
+    $('runHero').dataset.won = won ? 'yes' : '';
     $('runOwned').replaceChildren(...perkChips());
     audio.setSong('menu', 0); show('runEnd');
   }
@@ -281,12 +309,15 @@ export function createApp() {
   function begin(mode, match, bots, names, side) {
     Object.assign(app, { mode, match, bots, names, side });
     app.chars = side ? [view.stage.chars[1], view.stage.chars[0]] : view.stage.chars; // by board
-    input.clear(); view.reset(); if (mode !== 'tutorial') view.score.reset(targets()); audio.setSong(null); dangerFor = 0; overAt = 0; serverResult = null;
+    input.clear(); view.reset(); if (mode !== 'tutorial') view.score.reset(targets()); audio.setSong(null); tune = pickTune(); overAt = 0; serverResult = null;
   }
+  // A different tune from last time.
+  const pickTune = () => { const others = BATTLE_SONGS.filter((s) => s !== tune); return others[Math.floor(Math.random() * others.length)]; };
   // The points for two and three stars in the battle at hand.
   const targets = () => (app.mode === 'play' && kind === 'run' ? goals(run) : app.mode === 'play' && kind === 'campaign' ? starGoals(campaign.level, campaign.stage) : starGoals(app.mode === 'play' ? current.difficulty : 'medium', 3));
+  let quitting = false;
   function togglePause() {
-    if (app.mode === 'play') { app.mode = 'pause'; $('quit').textContent = kind === 'run' ? 'Give up this round' : 'Quit match'; show('pause'); }
+    if (app.mode === 'play') { app.mode = 'pause'; $('quit').textContent = kind === 'run' ? (run.perks.death && !run.cheated ? 'Give up (uses Cheat Death)' : 'Give up (ends the run)') : 'Quit match'; quitting = false; show('pause'); }
     else if (app.mode === 'pause') { app.mode = 'play'; input.clear(); show(null); }
   }
 
@@ -403,7 +434,8 @@ export function createApp() {
     if (kind === 'run' && app.mode === 'play') {
       end = roundDone(run, won, app.match.boards[app.side].stats.score);
       if (won) { runBest = record('adventure', run.level, run.score); detail = end === 'perk' ? `${them} is out. ${ROUNDS - run.round} to go.` : `${them} is out, and that was the last one.`; }
-      save('adventure', end === 'won' ? null : run);
+      else detail = end === 'retry' ? 'You cheat death. This round starts over.' : `${them} ends your run.`;
+      save('adventure', end === 'won' || end === 'over' ? null : run);
     }
     if (offline) { save('progress', progress); news = true; }
     finish(w === 'draw' ? 'Draw' : won ? 'You win' : 'You lose', detail, won, { end, go, stars: got, rank: offline ? [was, progress.rank] : null });
@@ -422,7 +454,7 @@ export function createApp() {
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
       : next ? ['Continue', 'Back to title', next, toTitle]
         : kind === 'campaign' ? (won ? ['Next battle', 'Save and quit', ladder, toTitle] : ['Try again', 'Back to the path', () => $('fight').onclick(), ladder])
-        : kind === 'run' ? { perk: ['Choose a perk', 'Save and quit', path, toTitle], retry: ['Try again', 'Back to the path', () => $('fight').onclick(), path], won: ['Continue', 'Back to title', runWon, toTitle] }[end]
+        : kind === 'run' ? { perk: ['Choose a perk', 'Save and quit', path, toTitle], retry: ['Try again', 'Back to the path', () => $('fight').onclick(), path], won: ['Continue', 'Back to title', () => runOver(true), toTitle], over: ['Continue', 'Back to title', () => runOver(false), toTitle] }[end]
           : ['Rematch', 'Change rival', () => startBattle(current, current.heading), chooseRival];
     $('again').textContent = a; $('toMenu').textContent = b; $('again').onclick = go; $('toMenu').onclick = leave;
     $('starShow').hidden = m.winner === 'draw' || verdict === 'Connection lost' || verdict === 'Match cancelled'; $('starShow').ariaLabel = `${got} of 3 stars`;
@@ -482,6 +514,7 @@ export function createApp() {
       });
       return row;
     }));
+    fit();
     if (focus) document.querySelector(`[data-key=${focus}]`)?.focus({ preventScroll: true });
   }
   paintKeys();
@@ -506,7 +539,7 @@ export function createApp() {
   $('version').textContent = VERSION;
   const updates = globalThis.desktop?.update;
   if (updates) {
-    const step = (note, text, next) => { $('updateNote').textContent = note; $('update').textContent = text; $('update').disabled = !next; $('update').onclick = next; if (next && app.screen === 'options' && document.activeElement === document.body) $('update').focus({ preventScroll: true }); };
+    const step = (note, text, next) => { $('updateNote').textContent = note; $('update').textContent = text; $('update').disabled = !next; $('update').onclick = next; fit(); if (next && app.screen === 'options' && document.activeElement === document.body) $('update').focus({ preventScroll: true }); };
     const check = async () => {
       step('Asking GitHub', 'Checking', null);
       const r = await updates.check();
@@ -523,6 +556,13 @@ export function createApp() {
     updates.onProgress((p) => { $('update').textContent = `${p}%`; });
     $('updates').hidden = false; step('', 'Check for updates', check);
   }
+
+  // Starting over, as if the game had never been opened here.
+  $('wipe').onclick = () => show('wiping');
+  $('wipeNow').onclick = () => {
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('stack-attack:')) localStorage.removeItem(k); } catch { /* nothing was stored */ }
+    location.reload();
+  };
 
   // ---- the Powers page ---------------------------------------------------
   // A grid of portraits. Whichever is highlighted is shown large, with what it does.
@@ -562,7 +602,7 @@ export function createApp() {
   // Instructions follow whatever the player is holding, even if they switch halfway through.
   function using(d) {
     if (d === device && (d !== 'pad' || family === input.family)) return;
-    device = d; family = input.family; document.body.classList.toggle('pad', d === 'pad');
+    device = d; family = input.family; document.body.classList.toggle('pad', d === 'pad'); topButton();
     if (lesson && lesson.step.type !== 'watch') { $('coachSay').dataset.text = words(lesson.step.say); if ($('coachDo').textContent) $('coachDo').textContent = words(lesson.step.todo); }
     powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
   }
@@ -628,7 +668,14 @@ export function createApp() {
     const tip = box.querySelector('.tip'), say = (e) => { const b = e.target.closest('button'); if (b) { tip.textContent = b.dataset.tip || ''; tip.style.setProperty('--at', `${b.offsetTop - 2}px`); } };
     box.addEventListener('focusin', say); box.addEventListener('pointerover', say);
   }
-  $('start').onclick = () => show('modes');
+  // The very first time, ask who is playing. Name and character go to the profile, where they can be changed.
+  $('start').onclick = () => (load('hero', null) && load('name', '') ? show('modes') : welcome());
+  function welcome() {
+    const pick = (id) => { mine = hero = id; cheer = performance.now(); paint(); }, paint = () => { $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
+    fillCast($('newCast'), pick, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
+  }
+  $('ready').onclick = () => { save('hero', mine); save('name', $('newName').value.trim() || myName()); show('modes'); };
+  $('newName').onkeydown = (e) => { if (e.key === 'Enter') $('ready').click(); };
   $('toOptions').onclick = openOptions('title');
   $('exit').onclick = () => { if (globalThis.desktop) globalThis.desktop.exit(); else show('bye'); };
   for (const b of all('[data-mode]')) b.onclick = () => ({ cpu: chooseRival, player: () => { kind = 'player'; hero = mine; lobby(); } })[b.dataset.mode]();
@@ -643,18 +690,20 @@ export function createApp() {
   $('pauseOptions').onclick = openOptions('pause');
   $('pausePowers').onclick = openPowers('pause');
   $('toPowers').onclick = openPowers('modes');
-  // Walking out of an Adventure round counts as losing it, or a lost battle could always be undone.
+  // Walking out of an Adventure round counts as losing it, or a lost battle could always be undone. It takes two presses.
   $('quit').onclick = () => {
     if (kind === 'campaign') return ladder();
     if (kind !== 'run') return toTitle();
-    roundDone(run, false, 0); battleDone(progress, { won: false, level: run.level, stats: app.match.boards[0].stats }); earned();
+    if (!quitting) { quitting = true; $('quit').textContent = 'Press again to give up'; return; }
+    runBest = false; battleDone(progress, { won: false, level: run.level, stats: app.match.boards[0].stats }); earned();
+    if (roundDone(run, false, 0) === 'over') { save('adventure', null); return runOver(false); }
     save('adventure', run); path();
   };
   $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#cast')) audio.play('click'); });
 
   // Move focus to the nearest control in a direction.
   function go(dx, dy) {
-    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => b.offsetParent && !b.disabled), from = document.activeElement;
+    const list = [...$('panel').querySelectorAll('button,input')].filter((b) => seen(b) && !b.disabled), from = document.activeElement;
     if (!list.includes(from)) return list[0]?.focus();
     if (from.type === 'range' && dx) { from.value = +from.value + dx; from.oninput(); from.onchange(); return; }
     if (from.id === 'thisItem' && dx) { browse(dx); return audio.play('click'); } // left and right flip through the items
@@ -695,6 +744,7 @@ export function createApp() {
   function padMenus() {
     const { fresh, move, any } = input.padPressed(), hit = (i) => i !== null && fresh >> i & 1;
     if (any) using('pad');
+    if (app.mode === 'tutorial' && device === 'pad') holdToQuit(input.menuWas >> 1 & 1);
     if (!fresh && !move) return;
     audio.unlock();
     if (listening) {
@@ -704,11 +754,12 @@ export function createApp() {
       return paintKeys(action + slot);
     }
     if (app.mode === 'splash') return fresh ? skip() : undefined;
-    if (app.mode === 'tutorial') { if (hit(input.pad.PAUSE)) endTutorial(false); else if (hit(0) || hit(input.pad.SWAP)) nextLesson(); return; }
+    if (app.mode === 'tutorial') { if (hit(0) || hit(input.pad.SWAP)) nextLesson(); return; }
     if (hit(input.pad.PAUSE) && (app.mode === 'play' || app.screen === 'pause')) return togglePause();
     if ($('panel').hidden) return;
     if ((app.screen === 'result' || app.screen === 'perkPick') && performance.now() - shownAt < 600) return; // still mashing from the match
     if (move & BTN.LEFT) go(-1, 0); if (move & BTN.RIGHT) go(1, 0); if (move & BTN.UP) go(0, -1); if (move & BTN.DOWN) go(0, 1);
+    if (hit(3) && app.screen === 'title') return $('toProfile').click();
     if (hit(0)) document.activeElement?.click(); else if (hit(1)) back();
   }
 
@@ -719,10 +770,10 @@ export function createApp() {
     if (m.tick === COUNTDOWN_TICKS) audio.play('go');
     if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number') setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
     if (m.tick <= COUNTDOWN_TICKS) return;
-    // Panic music while your stack is near the top, with a short tail so it does not flicker.
-    dangerFor = m.boards[app.side].danger || m.boards[app.side].surge ? 90 : Math.max(0, dangerFor - 1);
-    const home = who(view.stage.home);
-    audio.setSong(dangerFor ? 'danger' : home === BOSS ? 'boss' : 'play', home === BOSS ? 0 : home.key);
+    // The music hurries as your stack climbs, and most of all while it is being forced up.
+    const home = who(view.stage.home), me = m.boards[app.side], high = me.grid.findLastIndex((r) => r.some((k) => k && (k.g ? k.s !== FALL : k.s === IDLE))) + 1;
+    audio.setSong(home === BOSS ? 'boss' : tune, home === BOSS ? 0 : home.key);
+    audio.aim = me.surge ? 1 : Math.max(0, Math.min(1, (high - START_ROWS - 1) / (ROWS - START_ROWS - 3)));
   }
   function tick() {
     const m = app.match;
@@ -765,8 +816,9 @@ export function createApp() {
     else if (app.screen === 'ladder') walk(now);
     else art.home(app.screen === 'select' ? rival : hero);
     if (app.screen === 'profile') drawModel(now);
+    if (app.screen === 'welcome') drawModel(now, 'newModel');
     if (app.screen === 'result' && award) paintAward(now);
-    if (app.screen === 'runEnd') { if (now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
+    if (app.screen === 'runEnd') { if ($('runHero').dataset.won && now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
     if (app.screen === 'ending') paintEnding($('endArt').getContext('2d'), hero, view.calm ? 0 : (now - shownAt) / 1000, wear);
     if (!splash) audio.update();
     if (overAt && now - overAt > 1500 && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { overAt = 0; result(); }

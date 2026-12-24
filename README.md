@@ -98,8 +98,8 @@ CPU wins are kept for each difficulty on the player's device.
 **Story** is a fixed climb: your seven rivals, then Mossgrin, with a victory scene for each character
 (`endings.js` in the theme folder). Lose as often as you like.
 
-**Adventure** is seven random rivals and then Mossgrin. Every win offers three perks to choose from. A lost round can be
-tried again. Runs, and the perks on offer, are saved.
+**Adventure** is seven random rivals and then Mossgrin. Every win offers three perks to choose from. You have
+one life; the Cheat Death perk gives back one lost battle. Runs, and the perks on offer, are saved.
 
 **Mossgrin** ends both. `BOSS_RULES` in `src/shared/campaign.js` makes him the Medium CPU on Easy and the Hard CPU on
 Medium. On Hard he is stronger still, and up to three times a battle, at least 8 seconds apart, his rows bring a Petrify
@@ -112,7 +112,7 @@ Hard makes him a playable character (`bossOpen` in `src/shared/unlocks.js`). Not
 difficulties, for more stars, for longer chains and against Mossgrin; a loss costs a little but never your metal. Easy and
 Medium stop at Gold 3, and Diamond 1 needs Mossgrin beaten on Hard. Online matches do not count.
 
-There are 30 perks in 14 lines of one to three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
+There are 31 perks in 15 lines of one to three tiers (`src/shared/perks.js`). A higher tier is only offered once you own
 the one before it. A perk is a sentence and the numbers it changes in `MODS` (`src/core/config.js`), which each board
 reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
 player only and are never used online.

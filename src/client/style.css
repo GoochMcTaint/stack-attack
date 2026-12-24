@@ -85,6 +85,7 @@ input:not([type=range]){width:100%;height:46px;margin:0 0 14px;padding:0 12px;fo
 /* Name and rank, top left of the title screen */
 #toProfile{position:fixed;left:18px;top:16px;width:auto;max-width:min(300px,calc(100% - 36px));min-height:0;margin:0;padding:3px 14px 4px 6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;text-align:left}
 #toProfile .badge canvas{width:48px;height:48px}#toProfile .badge{color:#ffe788}
+#meTop:empty{display:none}#meTop canvas{width:39px;height:39px;display:block}#toProfile:has(#meTop canvas){grid-template-columns:auto minmax(0,1fr) auto}
 #toProfile b,#toProfile small{display:block;font-weight:400;line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#toProfile b{font-size:26px}#toProfile small{font-size:20px;color:#ffe788}
 /* Profile and collectibles */
 #stand{display:grid;grid-template-columns:144px minmax(0,1fr);gap:20px;align-items:center;text-align:left;margin:4px 0 14px}
@@ -113,9 +114,13 @@ button:disabled{filter:grayscale(1) opacity(.45);cursor:default}
 /* What a mode is: beside its button, or above the menu where there is no room beside it */
 .tip{position:absolute;left:calc(100% + 30px);top:var(--at);width:290px;min-height:60px;margin:0;padding:7px 12px 8px;display:grid;align-items:center;text-align:left;font-size:21px;line-height:1.2;color:#fff6dc;background:#1e1728;border:4px solid var(--edge);pointer-events:none}.tip:empty{display:none}
 .tip::before{content:"";position:absolute;right:100%;top:18px;border:10px solid transparent;border-right:14px solid var(--edge);border-left:0}
+/* First time */
+#hello{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:center;text-align:left;margin-bottom:12px}#newModel{width:120px;height:195px;display:block;margin-top:-20px}#hello p{margin:0;min-height:26px}
+/* Options: two columns when there is room */
+@media(min-width:700px){#panel section#options:not([hidden]){width:min(960px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:0 34px;padding:16px 24px 18px}#options h2,#optDone{grid-column:1/-1}#options h2{margin:0}#options #keys{gap:0 18px;margin-bottom:8px}#options #keys div{grid-template-columns:minmax(0,1fr) 62px 62px}#options #keys.pad div{grid-template-columns:minmax(0,1fr) 96px}#optKeys h3,#optSound h3{margin-top:8px}#resetKeys,#optDone{margin-bottom:10px}}
 /* Adventure perks */
 .perks{display:flex;flex-wrap:wrap;gap:6px}.perks span{position:relative;display:block}.perks canvas{width:46px;height:48px;display:block}
-.perks i{position:absolute;right:-3px;bottom:-3px;min-width:18px;padding:1px 3px 0;font-style:normal;font-size:17px;line-height:1;text-align:center;color:#3b2404;background:#ffc93d;border:2px solid var(--ink)}
+.perks .spent{opacity:.4}.perks i{position:absolute;right:-3px;bottom:-3px;min-width:18px;padding:1px 3px 0;font-style:normal;font-size:17px;line-height:1;text-align:center;color:#3b2404;background:#ffc93d;border:2px solid var(--ink)}
 #runPerks{justify-content:center;margin-top:14px}#runPerks:empty{display:none}#runStars:empty,#runGoals:empty{display:none}
 .stars{display:inline-flex;gap:3px;align-items:center;vertical-align:-3px}.stars canvas{width:22px;height:22px;display:block}#runStars{font-size:30px;line-height:1;color:#ffe788}
 #runGoals{display:flex;gap:4px 20px;margin:12px 0 0;padding:4px 12px;font-size:20px;color:#fff6dc;background:#1e1728}#runGoals>span{display:flex;gap:7px;align-items:center;white-space:nowrap}
@@ -144,7 +149,9 @@ button:disabled{filter:grayscale(1) opacity(.45);cursor:default}
 #coach.nudge #coachDo{background:#ff8a5c}
 #coachButtons{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px}
 #coachButtons button{min-height:38px;margin:6px 4px 12px;font-size:22px}
-#coach.play #coachButtons{grid-template-columns:96px}#coach.play #coachNext{display:none}
+#coach.play #coachButtons{grid-template-columns:96px}
+.pad #coachButtons{grid-template-columns:172px minmax(0,1fr)}.pad #coach.play #coachButtons{grid-template-columns:172px}
+.pad #coachQuit{display:flex;gap:6px;align-items:center;justify-content:center;background:linear-gradient(#ff8a2e 0 0) 0 0/calc(var(--held,0)*100%) 100% no-repeat,var(--b)}#coachQuit canvas{width:26px;height:26px;animation:press 1.2s steps(1) infinite}@keyframes press{50%{transform:translateY(3px)}}#coach.play #coachNext{display:none}
 .slider{display:grid;grid-template-columns:84px minmax(0,1fr) 34px;gap:12px;align-items:center;min-height:44px}
 .slider label{margin:0}.slider output{text-align:right;font-size:24px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:linear-gradient(var(--ink),var(--ink)) center/100% 12px no-repeat;border-radius:0}
@@ -163,15 +170,17 @@ dt,dd{margin:0}dd{text-align:right}
 @media(max-width:560px){#keys{grid-template-columns:minmax(0,1fr)}#chosen{grid-template-columns:120px minmax(0,1fr);gap:12px}.cast canvas,#coach{top:62px;grid-template-columns:60px minmax(0,1fr);gap:8px;padding:11px 13px 8px 10px}#coachFace{width:60px;margin-bottom:-4px}#coachSay{font-size:19px;margin-bottom:6px}#coachDo{font-size:20px;margin-bottom:4px}}
 @media(max-width:799px){#toProfile{left:12px;top:9px;padding:1px 10px 2px 4px;gap:7px}#toProfile .badge{font-size:16px}#toProfile .badge canvas{width:24px;height:24px}#toProfile b{font-size:20px}#toProfile small{font-size:16px}}
 @media(min-width:700px){#myCast:has(:nth-child(9)){grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media(max-width:699px){#ladder.boss #runGoals{display:none}#myCast button:nth-child(9){grid-column:2/4}#stand{grid-template-columns:96px minmax(0,1fr);gap:14px;margin-bottom:10px}#model{width:96px;height:156px}#stand h3{font-size:28px}#stand p{font-size:19px;line-height:1.2}#picker{grid-template-columns:52px 176px 52px;gap:14px}#thisItem{height:150px}#thisItem b{font-size:23px;white-space:nowrap}#itemArt{width:76px;height:76px}#toast{padding:6px 8px 8px;font-size:18px;gap:2px 10px}#toast b{font-size:22px}#toast canvas{width:38px;height:38px;border-width:2px}#itemHow{font-size:18px;margin-top:8px;min-height:46px}.seg.four{grid-template-columns:1.05fr .7fr .95fr 1.3fr}.seg.four button{font-size:16px}
+@media(max-width:699px){#chosen .seg button{font-size:18px}#ladder.boss #runGoals{display:none}#myCast button:nth-child(9){grid-column:2/4}#stand{grid-template-columns:96px minmax(0,1fr);gap:14px;margin-bottom:10px}#model{width:96px;height:156px}#stand h3{font-size:28px}#stand p{font-size:19px;line-height:1.2}#picker{grid-template-columns:52px 176px 52px;gap:14px}#thisItem{height:150px}#thisItem b{font-size:23px;white-space:nowrap}#itemArt{width:76px;height:76px}#toast{padding:6px 8px 8px;font-size:18px;gap:2px 10px}#toast b{font-size:22px}#toast canvas{width:38px;height:38px;border-width:2px}#itemHow{font-size:18px;margin-top:8px;min-height:46px}.seg.four{grid-template-columns:1.05fr .7fr .95fr 1.3fr}.seg.four button{font-size:16px}
 #panel section#powers{grid-template-columns:minmax(0,1fr);gap:14px;padding:0}#powers h2{font-size:40px}#powerGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:0 6px}#powerGrid button{height:104px}#powerGrid canvas{width:46px;height:48px;margin-top:-18px}#powerGrid button>span{font-size:15px;left:6px;right:6px}#powerGrid #powersBack{font-size:24px}
 #powerFrame{height:122px}#powerArt{width:92px;height:96px}#powerInfo>div:last-child{min-height:172px;padding:10px 14px}#powerAbout{font-size:20px}#powerHow{font-size:19px}#powerInfo{gap:10px}
 #ladderButtons{grid-template-columns:minmax(0,1fr);gap:0;width:min(300px,100%)}#meet h2{font-size:44px}#meet p{font-size:22px}#meet #rivalName{font-size:30px}
 #panel section.bare{top:40%}
 #perkPick h2{font-size:40px;margin-bottom:6px}#perkPick p{font-size:19px;margin-bottom:8px}#perkCards.colors{grid-template-columns:repeat(2,minmax(0,1fr))}#perkCards.colors button{min-height:0;display:block;text-align:center}#perkCards.colors canvas{width:64px;height:64px;display:block;margin:0 auto 4px}#runGoals{font-size:18px;margin-top:8px}#perkCards{grid-template-columns:minmax(0,1fr);gap:20px}#perkCards button{min-height:0;grid-template-columns:69px minmax(0,1fr);grid-template-rows:auto auto auto;gap:2px 14px;justify-items:start;text-align:left;padding:10px 12px 12px}#perkCards canvas{width:69px;height:72px;grid-row:1/4;align-self:center}#perkCards b{font-size:26px}#perkCards em{font-size:17px}#perkCards p{font-size:19px;margin:2px 0 0}
 #run{margin-bottom:10px;padding:3px 14px}#runStand{grid-template-columns:96px minmax(0,1fr);gap:14px}#runHero{width:96px;height:156px}.perks canvas{width:35px;height:36px}}
-@media(max-width:959px){.tip{left:4px;right:4px;top:auto;bottom:calc(100% + 14px);width:auto;text-align:center;justify-items:center}.tip::before{display:none}}
+@media(min-width:700px) and (max-width:959px){.tip{left:calc(100% + 22px);width:calc((100vw - 300px)/2 - 36px);font-size:19px}}
+@media(max-width:699px){.tip{left:4px;right:4px;top:auto;bottom:calc(100% + 14px);width:auto;text-align:center;justify-items:center}.tip::before{display:none}}
 @media(max-height:720px) and (min-width:700px){#panel section.bare{top:42%}button.big{min-height:42px;font-size:28px;margin-bottom:18px}}
+@media(max-height:600px) and (min-width:700px){button.big{min-height:36px;font-size:26px;margin-bottom:16px}#panel section.bare{padding-bottom:0}}
 @media(max-height:480px) and (orientation:landscape){#meet h2{font-size:30px;margin:0}.tip{position:fixed;left:11vw;right:auto;top:auto;bottom:24px;width:290px}#meet #rivalName{font-size:22px}#meet #rivalBio{display:none}#panel section#ladder{padding:0}#runPerks,#runGoals{display:none!important}#perkCards.colors button{min-height:120px}#run{position:absolute;left:14px;top:12px;margin:0;flex-direction:column;align-items:center;padding:4px 10px}#run b{font-size:23px}#runBest{display:none}#runHero{width:96px;height:156px}#runEnd h2{margin:0}#perkPick h2{font-size:30px;margin:0}#perkPick #perkNote{margin:0}#perkCards button{min-height:0;gap:4px;padding:8px}#perkCards canvas{width:46px;height:48px}#perkCards b{font-size:23px}#perkCards p{font-size:18px}
 #panel section.bare{top:0;margin:auto 5% auto auto;width:36%;padding:0}button.big{min-height:36px;font-size:25px;margin-bottom:17px}
 #coach{left:auto;right:8px;top:8px;transform:none;width:min(300px,38%);grid-template-columns:minmax(0,1fr)}#coachFace{display:none}}

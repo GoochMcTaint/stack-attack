@@ -12,16 +12,16 @@ import { BTN, MODS, COUNTDOWN_TICKS, POWERS, POWER_BASE, PETRIFY_GAP } from '../
 const board = (mods, seed = 5) => { const m = new Match(seed, { level: 1, mods }); while (m.tick < COUNTDOWN_TICKS) m.step(0, 0); return [m, m.boards[0]]; };
 const seen = (m, b, type, ticks, bits = 0) => { for (let i = 0; i < ticks; i++) { m.step(i ? 0 : bits, 0); if (b.events.some((e) => e.type === type)) return true; b.events = []; } return false; };
 
-test('30 perks, and every one of them changes something', () => {
-  assert.equal(PERK_COUNT, 30);
-  for (const l of LINES) { let was = '{}'; l.tiers.forEach((t, i) => { const mods = apply({ [l.id]: i + 1 }, 2), now = JSON.stringify(mods); assert.notEqual(now, was, `${l.id} ${i + 1}`); was = now; for (const k of Object.keys(mods)) assert.ok(k in MODS, k); }); }
+test('31 perks, and every one of them changes something', () => {
+  assert.equal(PERK_COUNT, 31);
+  for (const l of LINES.filter((k) => k.id !== 'death')) { let was = '{}'; l.tiers.forEach((t, i) => { const mods = apply({ [l.id]: i + 1 }, 2), now = JSON.stringify(mods); assert.notEqual(now, was, `${l.id} ${i + 1}`); was = now; for (const k of Object.keys(mods)) assert.ok(k in MODS, k); }); }
   assert.deepEqual(cleanPerks({ bomb: 9, chain: 0, luck: 1.5, nope: 1, wind: 1, bond: 1 }), { bomb: 3, bond: 1 });
 });
 
 test('offers: three different perks, upgrades only for what you own, one tier at a time', () => {
   const rng = new Rng(3);
   for (let i = 0; i < 300; i++) {
-    const own = {}; for (let k = 0; k < i % 28; k++) { const o = offer(own, rng), id = o[rng.int(o.length)]; own[id] = (own[id] || 0) + 1; }
+    const own = {}; for (let k = 0; k < i % 29; k++) { const o = offer(own, rng), id = o[rng.int(o.length)]; own[id] = (own[id] || 0) + 1; }
     const o = offer(own, rng), open = LINES.filter((l) => (own[l.id] || 0) < l.tiers.length);
     assert.equal(o.length, Math.min(3, open.length)); assert.equal(new Set(o).size, o.length); assert.ok(o.every((id) => open.some((l) => l.id === id)));
     if (open.some((l) => own[l.id])) assert.ok(o.some((id) => own[id]), 'an upgrade is among them');
@@ -39,9 +39,9 @@ test('a run: 8 rivals, never yourself, no quick repeats, Mossgrin always last', 
   assert.equal(met.size, PLAYABLE.length); // everyone but you, and the idol
 });
 
-test('a run: wins bring a perk, losses cost only a try, and it survives saving at any point', () => {
+test('a run: wins bring a perk, and it survives saving at any point', () => {
   const r = newRun('zuzu', 'hard', 9), again = () => assert.deepEqual(cleanRun(JSON.parse(JSON.stringify(r))), r);
-  again(); assert.equal(roundDone(r, false, 1e6), 'retry'); assert.deepEqual([r.score, r.round, r.stars, r.tries], [0, 0, 0, 1]);
+  again();
   let skill = -9, last = 0;
   for (let i = 1; i < ROUNDS; i++) {
     const b = roundBattle(r); assert.ok(b.skill > skill); assert.ok(!b.boss && !b.petrify); skill = b.skill; assert.ok(goals(r)[0] > last); last = goals(r)[0];
@@ -50,6 +50,13 @@ test('a run: wins bring a perk, losses cost only a try, and it survives saving a
   const b = roundBattle(r); assert.ok(b.boss && b.petrify && b.skill > skill);
   assert.equal(roundDone(r, true, 0), 'won'); assert.equal(r.stars, ROUNDS * 2 - 1); assert.equal(cleanRun(r), null);
   assert.ok(cleanRun({ ...newRun(BOSS.id, 'easy', 1) }), 'Mossgrin can play too'); for (const bad of [null, {}, { ...newRun('pip', 'easy', 1), hero: 'x' }]) assert.equal(cleanRun(bad), null);
+});
+
+test('one life, and Cheat Death gives back exactly one battle', () => {
+  assert.equal(roundDone(newRun('pip', 'easy', 4), false, 1e6), 'over');
+  const r = newRun('pip', 'easy', 4); roundDone(r, true, 0); r.offer = ['death', 'bomb', 'slow']; assert.ok(takePerk(r, 'death'));
+  const before = { ...r }; assert.equal(roundDone(r, false, 1e6), 'retry'); assert.deepEqual(r, { ...before, cheated: true }, 'the same round again'); assert.deepEqual(cleanRun(JSON.parse(JSON.stringify(r))), r);
+  assert.equal(roundDone(r, false, 0), 'over'); for (let s = 0; s < 50; s++) assert.ok(!offer(r.perks, new Rng(s)).includes('death'), 'never offered twice');
 });
 
 test('older saves carry over: 12 rounds, lives, stars to spend', () => {

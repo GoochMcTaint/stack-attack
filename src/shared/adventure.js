@@ -1,5 +1,5 @@
-// Adventure: 8 battles, seven random rivals and then the boss, with a perk to choose after every win. A lost battle
-// can be tried again. Rules only, no graphics.
+// Adventure: 8 battles, seven random rivals and then the boss, with a perk to choose after every win. One lost
+// battle ends the run, unless you can cheat death. Rules only, no graphics.
 // A run is a plain object that can be saved and resumed; its offers are saved too, so reloading never rerolls.
 import { Rng } from '../core/rng.js';
 import { canPlay, isPlayable, PLAYABLE, BOSS } from './roster.js';
@@ -12,9 +12,9 @@ export const ROUNDS = 8;
 // Rival skill in the first round and the last one before the boss (see SKILL in src/ai/bot.js). It climbs further than
 // Story does, because perks make the player stronger along the way.
 const CURVE = {
-  easy: { from: -0.5, to: 0.35, speed: 0, boost: 1 },
-  medium: { from: 0, to: 0.75, speed: 1, boost: 3 },
-  hard: { from: 0.45, to: 1.05, speed: 2, boost: 5 },
+  easy: { from: -0.5, to: 0.2, speed: 0, boost: 1 },
+  medium: { from: 0, to: 0.6, speed: 1, boost: 3 },
+  hard: { from: 0.45, to: 0.95, speed: 2, boost: 5 },
 };
 
 export const goals = (run) => starGoals(run.level, run.round, true);
@@ -25,7 +25,7 @@ export function newRun(hero, level, seed) {
     const pool = PLAYABLE.map((c) => c.id).filter((id) => id !== hero && !rivals.slice(-2).includes(id));
     rivals.push(pool[rng.int(pool.length)]);
   }
-  return { hero, level, seed: seed | 0, round: 0, score: 0, stars: 0, tries: 0, perks: {}, bond: -1, offer: null, rivals: [...rivals, BOSS.id] };
+  return { hero, level, seed: seed | 0, round: 0, score: 0, stars: 0, cheated: false, perks: {}, bond: -1, offer: null, rivals: [...rivals, BOSS.id] };
 }
 
 // Saves from older versions (12 rounds, lives, stars to spend) are brought up to date.
@@ -34,7 +34,7 @@ export function cleanRun(v) {
   if (!(Number.isInteger(v.round) && v.round >= 0 && v.round < v.rivals.length)) return null;
   const num = (n) => (Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0), perks = cleanPerks(v.perks), other = PLAYABLE.find((c) => c.id !== v.hero).id;
   const run = {
-    hero: v.hero, level: v.level, seed: v.seed | 0, round: Math.min(v.round, ROUNDS - 1), score: num(v.score), stars: num(v.earned ?? v.stars), tries: num(v.tries),
+    hero: v.hero, level: v.level, seed: v.seed | 0, round: Math.min(v.round, ROUNDS - 1), score: num(v.score), stars: num(v.earned ?? v.stars), cheated: v.cheated === true,
     perks, bond: perks.bond ? Math.min(3, num(v.bond)) : -1, offer: null, rivals: [...v.rivals.slice(0, ROUNDS - 1).map((id) => (isPlayable(id) ? id : other)), BOSS.id],
   };
   if (Array.isArray(v.offer) && v.offer.length) run.offer = v.offer.every((id) => LINES.some((l) => l.id === id && (perks[id] || 0) < l.tiers.length)) ? v.offer : deal(run);
@@ -52,9 +52,9 @@ export function roundBattle(run) {
 
 const deal = (run) => offer(run.perks, new Rng(run.seed ^ Math.imul(run.round, 0x9e3779b1)));
 
-// After a battle. Returns 'perk' (choose one), 'won' (the whole run) or 'retry'.
+// After a battle. Returns 'perk' (choose one), 'won' (the whole run), 'retry' (death cheated) or 'over'.
 export function roundDone(run, won, score) {
-  if (!won) { run.tries++; return 'retry'; }
+  if (!won) { if (!run.perks.death || run.cheated) return 'over'; run.cheated = true; return 'retry'; }
   run.stars += starsFor(goals(run), score); run.score += score; run.round++;
   if (run.round >= ROUNDS) return 'won';
   run.offer = deal(run);

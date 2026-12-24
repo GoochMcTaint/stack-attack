@@ -9,7 +9,7 @@ const SCALE = [0, 2, 4, 7, 9]; // major pentatonic: any run of pops sounds in tu
 const step = (n) => 12 * Math.floor(n / 5) + SCALE[n % 5];
 
 // One string per bar, one token per eighth note. Numbers are MIDI notes, '.' is a rest.
-const SONGS = {
+export const SONGS = {
   play: {
     bpm: 138,
     lead: ['79 . 76 79 . 83 81 79', '76 . 72 76 . 79 76 .', '77 . 81 84 . 81 77 76', '74 . 79 . 83 . 81 .',
@@ -37,19 +37,49 @@ const SONGS = {
     bass: [0, null, 0, 0, null, 0, 12, 1],
     drums: 'k.kks..kk.kks.ss',
   },
-  danger: {
-    bpm: 172,
-    lead: ['81 81 . 81 . 80 81 .', '84 . 83 . 81 . 80 .', '77 77 . 77 . 76 77 .', '81 . 80 . 76 . 74 .',
-      '81 81 . 81 . 80 81 .', '84 . 86 . 88 . 86 84', '86 . 84 . 81 . 77 .', '80 . 83 . 86 . 88 .'],
-    chords: ['45 48 52', '45 48 52', '41 45 48', '40 44 47', '45 48 52', '48 52 55', '50 53 57', '40 44 47'],
-    bass: [0, 0, 12, 0, 0, 12, 0, 12],
-    drums: 'khshkhshkhshkkss',
+  river: { // easygoing and funky
+    bpm: 126,
+    lead: ['69 . 72 . 76 . 74 72', '74 . 78 . 76 74 . 69', '72 . 76 . 79 . 76 72', '74 . 71 . 67 . 71 74',
+      '77 . 76 72 . 69 72 76', '74 . 79 . 77 . 74 71', '72 . . 76 81 . 79 76', '81 . . . 76 . 79 .',
+      '81 . 84 . 81 . 77 .', '79 . 84 . 88 . 84 79', '83 . 86 . 83 . 79 .', '84 . 81 . 76 . 81 84',
+      '81 84 81 77 . 77 81 84', '79 . 76 . 72 . 76 79', '78 . 81 . 86 . 81 78', '80 . 83 . 88 . 83 80'],
+    chords: ['45 48 52', '50 54 57', '45 48 52', '43 47 50', '41 45 48', '43 47 50', '45 48 52', '45 48 52',
+      '41 45 48', '48 52 55', '43 47 50', '45 48 52', '41 45 48', '48 52 55', '50 54 57', '40 44 47'],
+    bass: [0, null, 7, null, 0, null, 10, 12],
+    drums: 'k..hs.hk..khs.hh',
+  },
+  canopy: { // bright, bouncing off the beat
+    bpm: 146,
+    lead: ['84 . 79 . 76 . 79 84', '81 . 84 . 86 84 . 81', '83 . 79 . 74 . 79 83', '84 . . 79 . 76 79 .',
+      '88 . 84 . 81 . 84 88', '89 . 88 84 . 81 84 .', '86 . 83 . 79 . 83 86', '91 . 86 . 83 . 79 .',
+      '77 81 . 84 . 81 77 .', '79 83 . 86 . 83 79 .', '76 79 . 83 . 79 76 .', '81 . 84 . 88 . 84 81',
+      '89 . 84 . 81 84 . 89', '88 . 84 . 81 . 77 .', '86 . 83 86 . 91 . 86', '83 . 86 . 79 . 83 .'],
+    chords: ['48 52 55', '41 45 48', '43 47 50', '48 52 55', '45 48 52', '41 45 48', '43 47 50', '43 47 50',
+      '41 45 48', '43 47 50', '40 43 47', '45 48 52', '41 45 48', '41 45 48', '43 47 50', '43 47 50'],
+    bass: [0, null, null, 12, null, 7, null, 12],
+    drums: 'k.h.s.hkk.h.s.hs',
+  },
+  moonlit: { // darker, always moving
+    bpm: 132,
+    lead: ['74 . 74 77 . 74 . 81', '82 . 81 . 77 . 74 .', '79 . 79 84 . 79 . 76', '77 . 76 74 . . 69 .',
+      '70 . 74 . 79 . 82 .', '81 . 77 . 74 . 77 81', '73 . 76 . 81 . 79 76', '73 . . 76 . 73 69 .',
+      '82 . 86 . 89 . 86 82', '84 . 88 . 91 . 88 84', '86 . 81 . 77 81 . 86', '89 . 86 . 81 . . .',
+      '82 81 79 . 74 . 79 82', '82 . 77 . 74 77 . 82', '84 . 79 . 76 79 . 84', '85 . 81 . 76 . 73 .'],
+    chords: ['50 53 57', '46 50 53', '48 52 55', '50 53 57', '43 46 50', '50 53 57', '45 49 52', '45 49 52',
+      '46 50 53', '48 52 55', '50 53 57', '50 53 57', '43 46 50', '46 50 53', '48 52 55', '45 49 52'],
+    bass: [0, null, 0, null, 12, null, 0, 7],
+    drums: 'k.hhk.s.k.hhkks.',
   },
 };
 for (const s of Object.values(SONGS)) {
   s.lead = s.lead.map((b) => b.split(' ').map((n) => (n === '.' ? null : +n)));
   s.chords = s.chords.map((b) => b.split(' ').map(Number));
 }
+
+// Battles pick one of these. The tune stays the same all battle and speeds up as your stack climbs (see heat).
+export const BATTLE_SONGS = ['play', 'river', 'canopy', 'moonlit'];
+const RUSH = 0.42; // how much faster with the stack at the very top
+const PANIC = 'khshkhshkhshkkss'; // the drums when it is nearly there
 
 export class Audio {
   constructor(ctx = null) {
@@ -58,6 +88,7 @@ export class Audio {
     this.key = 0; // the stage's key: semitones added to the music
     this.song = null; // name of the song that should be playing
     this.pos = 0; this.next = 0;
+    this.heat = 0; this.aim = 0; // 0 for a low stack, 1 for one at the top: where the tempo is, and where it is heading
     if (ctx) this.wire();
   }
 
@@ -255,7 +286,7 @@ export class Audio {
   setSong(name, key = this.key) {
     this.key = key;
     if (this.song === name) return;
-    this.song = name; this.pos = 0; this.next = 0;
+    this.song = name; this.pos = 0; this.next = 0; this.heat = this.aim = 0;
   }
 
   // Call often. Schedules notes a little ahead so the beat stays steady.
@@ -263,7 +294,8 @@ export class Audio {
     const c = this.ctx, s = SONGS[this.song];
     if (!s || !c || !this.volume.music || (c.state !== 'running' && !this.offline)) { this.next = 0; return; }
     if (this.next < c.currentTime - 0.3 || !this.next) this.next = c.currentTime + 0.04;
-    const len = 30 / s.bpm; // an eighth note
+    this.heat += (this.aim - this.heat) * (this.aim > this.heat ? 0.03 : 0.012); // quick to worry, slow to calm down
+    const len = 30 / (s.bpm * (1 + RUSH * this.heat)), drums = this.heat > 0.8 ? PANIC : s.drums; // len: an eighth note
     for (; this.next < c.currentTime + ahead; this.next += len, this.pos++) {
       const bar = Math.floor(this.pos / 8) % s.lead.length, e = this.pos % 8, chord = s.chords[bar];
       const at = { bus: this.music };
@@ -278,7 +310,7 @@ export class Audio {
       if (b !== null) this.tone(hz(chord[0] - 12 + b + this.key), { ...at, len: len * 1.1, vol: 0.42, type: 'triangle' });
       if (e % 2) for (const k of chord) this.tone(hz(k + 12 + this.key), { ...at, len: 0.07, vol: 0.055 });
       for (let h = 0; h < 2; h++) {
-        const d = s.drums[(e * 2 + h) % 16], t = { ...at, at: h * len / 2 };
+        const d = drums[(e * 2 + h) % 16], t = { ...at, at: h * len / 2 };
         if (d === 'k') this.tone(150, { ...t, len: 0.12, to: 42, vol: 0.6, type: 'sine' });
         if (d === 's') this.hiss({ ...t, len: 0.11, vol: 0.26, freq: 1900 });
         if (d === 'h') this.hiss({ ...t, len: 0.03, vol: 0.09, freq: 8000, type: 'highpass' });

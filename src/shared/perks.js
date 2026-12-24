@@ -17,6 +17,7 @@ export const LINES = [
   { id: 'stand', name: 'Last Stand', tiers: ['Stone you send is 4 blocks bigger while your stack is near the top.', 'Stone you send is 8 blocks bigger while your stack is near the top.'], set: (m, t) => { m.stand = t * 4; } },
   { id: 'patience', name: 'Patience', tiers: ['Your next chain sends 1 more stone for every 5 seconds you go without raising your stack, up to 8.'], set: (m) => { m.patience = 300; } },
   { id: 'glass', name: 'Glass Cannon', tiers: ['You send double stone, but your stack rises 50% faster.'], set: (m) => { m.double = true; m.rise = Math.round((m.rise ?? 100) * 1.5); } }, // after Slow Rise, so they combine
+  { id: 'death', name: 'Cheat Death', tiers: ['The first battle you lose starts over instead of ending your run.'], set: () => {} }, // handled in adventure.js
 ];
 export const line = (id) => LINES.find((l) => l.id === id);
 export const PERK_COUNT = LINES.reduce((n, l) => n + l.tiers.length, 0);
