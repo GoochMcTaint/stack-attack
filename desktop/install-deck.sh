@@ -8,10 +8,11 @@ menu="$HOME/.local/share/applications/stack-attack.desktop" icon="$HOME/.local/s
 get() { curl -fsSL -H "Authorization: Bearer $KEY" -H "Accept: $1" "${@:3}" "$2"; }
 
 mkdir -p "$(dirname "$app")" "$(dirname "$keyfile")" "$(dirname "$menu")" "$(dirname "$icon")"
-read -r version url sum < <(get application/vnd.github+json "$repo/releases/latest" | python3 -c '
+release=$(get application/vnd.github+json "$repo/releases/latest") || { echo "GitHub did not accept that key."; exit 1; }
+read -r version url sum < <(python3 -c '
 import json, sys
 r = json.load(sys.stdin); a = next(k for k in r["assets"] if k["name"] == "Stack-Attack.AppImage")
-print(r["tag_name"], a["url"], a["digest"].removeprefix("sha256:"))')
+print(r["tag_name"], a["url"], a["digest"].removeprefix("sha256:"))' <<< "$release")
 echo "Downloading Stack Attack $version"
 trap 'rm -f "$app.part"' EXIT
 get application/octet-stream "$url" --no-silent --progress-bar -o "$app.part"

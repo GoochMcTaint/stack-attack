@@ -3,6 +3,7 @@
 // Without one the same requests work as soon as the repository is public.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { createHash } = require('node:crypto');
+const { pipeline } = require('node:stream/promises');
 
 const LATEST = 'https://api.github.com/repos/GoochMcTaint/stack-attack/releases/latest';
 const FILE = 'Stack-Attack.AppImage'; // its name in every release, see .github/workflows/build.yml
@@ -30,16 +31,15 @@ async function check(current, how) {
 
 // Puts the new version in place of target. Nothing is replaced until the whole file has arrived and checks out.
 async function download(update, target, progress = () => {}, how) {
-  const part = `${target}.part`, hash = createHash('sha256'), out = fs.createWriteStream(part, { mode: 0o755 });
+  const part = `${target}.part`, hash = createHash('sha256');
   let got = 0;
   try {
     const r = await get(update.url, 'application/octet-stream', how);
-    for await (const chunk of r.body) { hash.update(chunk); got += chunk.length; if (!out.write(chunk)) await new Promise((ok, no) => { out.once('drain', ok); out.once('error', no); }); progress(got / update.size); }
-    await new Promise((ok, no) => { out.once('error', no); out.end(ok); });
+    await pipeline(r.body, async function* (chunks) { for await (const c of chunks) { hash.update(c); got += c.length; progress(got / update.size); yield c; } }, fs.createWriteStream(part, { mode: 0o755 }));
     if (hash.digest('hex') !== update.sha256) throw new Error('The download was damaged. Try again.');
     fs.renameSync(part, target);
   } catch (e) {
-    out.destroy(); fs.rmSync(part, { force: true });
+    fs.rmSync(part, { force: true });
     throw e.code === 'ENOSPC' ? new Error('There is not enough free space for the update.') : e;
   }
 }

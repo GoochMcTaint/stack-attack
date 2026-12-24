@@ -1,6 +1,6 @@
 {
   "name": "stack-attack",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Puzzle battle game with a headless, deterministic engine. Windows and Linux.",
   "author": "Stack Attack",
   "type": "module",
