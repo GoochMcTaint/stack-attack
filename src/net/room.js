@@ -106,13 +106,14 @@ export class RoomClient {
     const delay = Math.max(1, Math.min(30, m.delay | 0));
     this.code = this.join_ = this.guest = null;
     this.game = { id: `${m.code}${m.seed}`, peer, side, out: [], first: delay + 1, seen: this.now(), moved: this.now(), got: delay, h: null };
-    this.session = new LockstepSession({ seed: m.seed, side, delay, send: (x) => {
+    const chars = m.chars.map((c) => (canPlay(c) ? c : 'pip'));
+    this.session = new LockstepSession({ seed: m.seed, side, delay, chars, send: (x) => {
       if (x.t === 'in') { this.game.out.push(x.b); this.publish(); } else { this.game.h = [x.f, x.h]; (this.game.mine ||= new Map()).set(x.f, x.h); }
     } });
     for (const b of this.session.match.boards) b.T = TIMINGS[m.timing] || TIMINGS.classic;
     if (side) this.say({ j: null });
     this.publish();
-    this.on.start?.(this.session, { side, rated: false, chars: m.chars.map((c) => (canPlay(c) ? c : 'pip')), wear: [0, 1].map((i) => cleanWear(m.wear?.[i])), opponent: text(m.names[1 - side], 16) });
+    this.on.start?.(this.session, { side, rated: false, chars, wear: [0, 1].map((i) => cleanWear(m.wear?.[i])), opponent: text(m.names[1 - side], 16) });
   }
   publish() {
     const g = this.game;

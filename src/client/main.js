@@ -1,3 +1,4 @@
+import { abilityOf, abilitiesOf } from '../shared/abilities.js';
 import { Match } from '../core/match.js';
 import { IDLE, FALL } from '../core/board.js';
 import { Bot } from '../ai/bot.js';
@@ -119,10 +120,11 @@ export function createApp() {
   function paintChoice() {
     const c = who(rival), g = $('bust').getContext('2d');
     g.clearRect(0, 0, 360, 360); drawCharacter(g, c.id, 'normal', 180, 360, 360, { flip: true });
-    nameplate($('charName'), c); $('charBio').textContent = c.bio;
+    nameplate($('charName'), c); $('charBio').textContent = c.bio; tellAbility($('charAbility'), c.id, true);
     for (const b of $('cast').children) b.setAttribute('aria-pressed', b.dataset.id === c.id);
     for (const b of all('[data-level]')) b.setAttribute('aria-pressed', b.dataset.level === level);
   }
+  function tellAbility(el, id, facing = false) { const a = abilityOf(id), b = document.createElement('b'); el.hidden = !a; if (a) { b.textContent = a.name; el.replaceChildren(b, ` ${facing ? a.against : a.about}`); } }
   const nameplate = (el, c) => el.replaceChildren(c.name + ' ', Object.assign(document.createElement('span'), { textContent: c.animal }));
   function fillCast(box, pick, list = PLAYABLE) {
     box.replaceChildren();
@@ -184,7 +186,7 @@ export function createApp() {
   function paintProfile() {
     const c = who(mine);
     for (const b of all('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === page);
-    nameplate($('myAnimal'), c); $('myBio').textContent = c.bio; $('myBio').hidden = page !== 'me'; $('nameRow').hidden = page !== 'me'; $('wearing').hidden = page === 'me';
+    nameplate($('myAnimal'), c); $('myBio').textContent = c.bio; tellAbility($('myAbility'), c.id); if (page !== 'me') $('myAbility').hidden = true; $('myBio').hidden = page !== 'me'; $('nameRow').hidden = page !== 'me'; $('wearing').hidden = page === 'me';
     $('wearing').textContent = mine === BOSS.id ? 'Solid rock. Nothing fits him.' : wear.length ? `Wearing: ${wear.map((id) => ITEMS.find((k) => k.id === id).name).join(', ')}` : 'Nothing on yet.';
     $('wearing').append(document.createElement('br'), `Collected ${progress.got.length} of ${ITEMS.length}`); $('profile').classList.toggle('items', page !== 'me');
     $('tabMe').hidden = page !== 'me'; $('tabItems').hidden = page === 'me';
@@ -235,7 +237,7 @@ export function createApp() {
     app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
     const c = who(rival);
     $('ladderText').textContent = heading;
-    $('rivalName').textContent = `${c.name}, ${c.animal.toLowerCase()}`; $('rivalBio').textContent = rival === BOSS.id && level === 'hard' ? 'He can turn your blocks to stone. Try to move one to crack it free, then move it.' : c.bio;
+    $('rivalName').textContent = `${c.name}, ${c.animal.toLowerCase()}`; $('rivalBio').textContent = rival === BOSS.id && level === 'hard' ? 'He can turn your blocks to stone. Try to move one to crack it free, then move it.' : c.bio; tellAbility($('rivalAbility'), rival, true);
     // Coming back to the same rival, after a loss or a break, there is nothing left to walk.
     journey = { hero, rival, wear, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
     $('runScore').textContent = `Score ${points(score)}`; $('runBest').textContent = best[table][level] > score ? `Best on ${title(level)} ${points(best[table][level])}` : '';
@@ -310,12 +312,12 @@ export function createApp() {
     current = { ...b, heading };
     const names = [who(hero).name, who(b.rival).name];
     view.setStage([hero, b.rival], b.rival, [wear, []]);
-    splash = { wear, left: hero, right: b.rival, names, heading, line: who(b.rival).line, at: performance.now(), said: false };
+    splash = { wear, left: hero, right: b.rival, names, heading, line: who(b.rival).line, tricks: b.blitz ? [] : [hero, b.rival].map((id) => abilityOf(id)?.name), at: performance.now(), said: false };
     app.mode = 'splash'; audio.setSong(null); show(null);
   }
   function beginBattle() {
     splash = null;
-    begin('play', new Match(seed(), current), [null, new Bot(current.skill, seed())], [who(hero).name, who(current.rival).name], 0);
+    begin('play', new Match(seed(), { ...current, abilities: current.blitz ? null : abilitiesOf([hero, current.rival]) }), [null, new Bot(current.skill, seed())], [who(hero).name, who(current.rival).name], 0);
   }
   function begin(mode, match, bots, names, side) {
     Object.assign(app, { mode, match, bots, names, side });
@@ -692,7 +694,7 @@ export function createApp() {
   // The very first time, ask who is playing. Name and character go to the profile, where they can be changed.
   $('start').onclick = () => (load('hero', null) && load('name', '') ? show('modes') : welcome());
   function welcome() {
-    const pick = (id) => { mine = hero = id; cheer = performance.now(); paint(); }, paint = () => { $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
+    const pick = (id) => { mine = hero = id; cheer = performance.now(); paint(); }, paint = () => { $('newBio').textContent = `${who(mine).name}: ${who(mine).bio}`; tellAbility($('newAbility'), mine); for (const b of $('newCast').children) b.setAttribute('aria-pressed', b.dataset.id === mine); };
     fillCast($('newCast'), pick, bossOpen(progress) ? [...PLAYABLE, BOSS] : PLAYABLE); paint(); $('newName').value = myName() === 'Player' ? '' : myName(); show('welcome');
   }
   $('ready').onclick = () => { save('hero', mine); save('name', $('newName').value.trim() || myName()); show('modes'); };

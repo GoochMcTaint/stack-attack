@@ -102,6 +102,20 @@ export const PINBALL_FADE = 48;
 export const BALL_UNIT = 1024;
 export const BALL_RADIUS = 370;
 
+// Character abilities. Matches fill a meter, bigger ones much faster, and a full meter fires the ability by itself.
+// None of them use up a power-up. Which character has which is in the cast file of the theme.
+export const ABILITY_COST = 50;
+export const abilityCharge = (size, link) => size + (size - MATCH_MIN) * 3 + (link - 1) * 4;
+export const ABILITY_REST_TICKS = 900; // never sooner than 15 seconds after the last one
+export const ABILITY_FLIGHT_TICKS = 48; // warning time
+export const NAP_TICKS = 120; // asleep: no buttons at all
+export const GOO_TILES = 10; // each takes one try to pull free, and a second to move
+export const FLAP_TICKS = 120; // a long scramble
+export const FORGET_USES = 3; // how often the next power-up can be used
+export const SHIFT_TICKS = 300, SHIFT_EVERY = 30; // colors change every half second
+export const ROLL_TICKS = 240; // directions are reversed
+export const ROAR_TICKS = 180; // the selector shakes in place
+
 // Input is one bitmask per tick: small, replayable and network friendly.
 export const BTN = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, SWAP: 16, ROTATE: 32, RAISE: 64, POWER: 128 };
 export const BTN_MASK = 255;

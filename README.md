@@ -70,6 +70,25 @@ All in `src/core/config.js`: `RISE_PERIODS` (rising speed), `LOW_ROWS` (how shor
 Their numbers are in `src/core/config.js` under "Power-ups"; how often they arrive is `POWER_ROWS`. The rules are in
 `src/core/board.js`, the names in `src/client/sprites.js`, the icons in `src/client/blocks.js` (small) and `icons.js` (large).
 
+## Character abilities
+
+Each playable character has one. Matches fill a meter (combos and chains much faster) and a full meter fires the ability
+by itself, at most every 15 seconds. It does not use a power-up. They are off in Blitz and the tutorial, and Mossgrin has none.
+
+| | Ability | Effect on the rival |
+| --- | --- | --- |
+| Dozer | Nap Time | Asleep for 2 seconds: no buttons work |
+| Pip | Sticky | 10 tiles in goo, 2 tries each to move |
+| Zuzu | Tricky | Their next power-up works for Zuzu instead |
+| Tango | Flap Flap | A 2-second scramble |
+| Boomer | Never Forget | Boomer's own next power-up has 3 uses |
+| Prisma | Chameleon | Colors change every half second for 5 seconds |
+| Snaps | Roll | Directions reversed for 4 seconds |
+| Jinx | ROAR | Selector stuck in place for 3 seconds |
+
+The numbers are `ABILITY_*` and those below it in `src/core/config.js`, the rules in `src/core/board.js`, names and text in
+`src/shared/abilities.js`, the drawing in `src/client/abilities.js`. A character's `ability` is set in the theme's `cast.js`.
+
 ## Controls
 
 Keyboard and controller defaults are at the top of `src/client/input.js`; players change both under Options. Controllers

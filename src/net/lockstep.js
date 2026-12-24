@@ -1,4 +1,5 @@
 import { Match } from '../core/match.js';
+import { abilitiesOf } from '../shared/abilities.js';
 
 export const INPUT_DELAY = 4; // ticks between pressing and acting, hides about 67 ms of latency
 export const HASH_EVERY = 60;
@@ -6,8 +7,8 @@ export const HASH_EVERY = 60;
 // Deterministic lockstep: only inputs cross the network. Both sides (and the server)
 // run the same Match and advance a tick once both players' inputs for it are known.
 export class LockstepSession {
-  constructor({ seed, side, send, delay = INPUT_DELAY }) {
-    this.match = new Match(seed);
+  constructor({ seed, side, send, delay = INPUT_DELAY, chars = [] }) {
+    this.match = new Match(seed, { abilities: abilitiesOf(chars) });
     this.side = side;
     this.send = send;
     this.delay = delay;

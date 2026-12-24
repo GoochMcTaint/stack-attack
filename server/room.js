@@ -1,4 +1,5 @@
 import { Match } from '../src/core/match.js';
+import { abilitiesOf } from '../src/shared/abilities.js';
 import { BTN_MASK } from '../src/core/config.js';
 import { INPUT_DELAY, HASH_EVERY } from '../src/net/lockstep.js';
 
@@ -8,8 +9,8 @@ export const STALL_MS = 10000;
 // Relays inputs between two players and plays the match itself, headless, so the
 // server decides the winner. A client cannot claim a win.
 export class Room {
-  constructor(seed, sendTo, onEnd, now) {
-    this.match = new Match(seed);
+  constructor(seed, sendTo, onEnd, now, chars = []) {
+    this.match = new Match(seed, { abilities: abilitiesOf(chars) });
     this.sendTo = sendTo;
     this.onEnd = onEnd;
     this.inputs = [Array(INPUT_DELAY).fill(0), Array(INPUT_DELAY).fill(0)];

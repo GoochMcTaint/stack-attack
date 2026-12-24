@@ -94,7 +94,7 @@ export class Hub {
         c.send({ t: 'end', winner, reason, rated, rating: c.player.rating, change: change[i] });
         if (c.browsing) c.send(this.list());
       });
-    }, Date.now());
+    }, Date.now(), [a.char, b.char]);
     pair.forEach((c, i) => {
       c.room = room; c.side = i;
       const foe = pair[1 - i].player;

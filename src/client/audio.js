@@ -220,6 +220,26 @@ export class Audio {
     }
   }
 
+  // ---- character abilities, as they land ----
+  ability(name, vol = 1) {
+    if (!this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline)) return;
+    const v = (x) => x * vol;
+    switch (name) {
+      case 'nap': [79, 76, 72, 69, 64, 60].forEach((n, i) => this.tone(hz(n), { at: i * 0.13, len: 0.4, vol: v(0.1), type: 'sine' })); return this.tone(180, { at: 0.75, len: 0.8, to: 90, vol: v(0.16), type: 'triangle' });
+      case 'wake': return [72, 79, 84].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.12, vol: v(0.1), type: 'triangle' }));
+      case 'sticky': for (let i = 0; i < 6; i++) { this.tone(420 - i * 45, { at: i * 0.07, len: 0.12, to: 130, vol: v(0.2), type: 'sine' }); this.hiss({ at: i * 0.07, len: 0.06, vol: v(0.2), freq: 700 + i * 120, type: 'lowpass' }); } return;
+      case 'unstick': return this.tone(170, { len: 0.12, to: 680, vol: v(0.2), type: 'sine' });
+      case 'tricky': [72, 78, 73, 79, 74, 80, 88].forEach((n, i) => this.tone(hz(n), { at: i * 0.06, len: 0.09, vol: v(0.09) })); return;
+      case 'tricked': [88, 82, 76, 70, 64].forEach((n, i) => this.tone(hz(n), { at: i * 0.07, len: 0.13, to: hz(n - 5), vol: v(0.11), type: 'sawtooth' })); return;
+      case 'flap': for (let i = 0; i < 5; i++) { this.hiss({ at: i * 0.38, len: 0.34, vol: v(0.4), freq: i % 2 ? 900 : 1500, q: 1.4 }); this.hiss({ at: i * 0.38, len: 0.08, vol: v(0.3), freq: 380, type: 'lowpass' }); } return;
+      case 'forget': for (let i = 0; i < 3; i++) { this.tone(90, { at: i * 0.2, len: 0.16, to: 40, vol: v(0.4), type: 'triangle' }); this.tone(hz(72 + i * 4), { at: i * 0.2, len: 0.2, vol: v(0.1) }); } return;
+      case 'chameleon': [84, 80, 88, 78, 90, 82].forEach((n, i) => this.tone(hz(n), { at: i * 0.055, len: 0.16, to: hz(n + (i % 2 ? 7 : -7)), vol: v(0.08), type: 'sine' })); return;
+      case 'shift': return this.tone(hz(76 + Math.floor(Math.random() * 5) * 2), { len: 0.09, to: hz(88), vol: v(0.08), type: 'triangle' });
+      case 'roll': for (let i = 0; i < 5; i++) { this.hiss({ at: i * 0.14, len: 0.2, vol: v(0.35), freq: 340 + (i % 2) * 380, type: 'lowpass' }); this.tone(110 + (i % 2) * 60, { at: i * 0.14, len: 0.14, to: 170 - (i % 2) * 70, vol: v(0.2), type: 'triangle' }); } return;
+      case 'roar': this.tone(130, { len: 0.9, to: 46, vol: v(0.3), type: 'sawtooth' }); this.tone(96, { len: 0.9, to: 38, vol: v(0.3), type: 'square' }); return this.hiss({ len: 0.8, vol: v(0.5), freq: 480, q: 0.6 });
+    }
+  }
+
   // ---- character voices ----
   // An animal call: pitch and loudness follow [time, value] points through a mouth-like filter.
   // wob: [rate, depth] shakes the pitch. rasp: [rate, depth] chops the loudness (growls, croaks).
@@ -354,6 +374,10 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'chip') { if (mine) audio.play('crack', { vol: 0.8 }); }
       else if (e.type === 'stuck') { if (mine) audio.power('stuck'); }
       else if (e.type === 'launch') audio.power('launch', mine ? 1 : 0.8);
+      else if (e.type === 'ability') { audio.power('launch', mine ? 1 : 0.8); audio.voice(chars[i], { big: true, vol: mine ? 1 : 0.8 }); if (e.name === 'forget') audio.ability('forget', mine ? 1 : 0.8); }
+      else if (e.type === 'struck') audio.ability(e.name, mine ? 1 : 0.7);
+      else if (e.type === 'tricked') { audio.ability('tricked', mine ? 1 : 0.7); audio.voice(chars[1 - i], { vol: 0.8 }); }
+      else if (e.type === 'wake' || e.type === 'shift' || e.type === 'unstick') { if (mine) audio.ability(e.type); }
       else if (e.type === 'hit') audio.power(POWERS[e.kind], mine ? 1 : 0.7);
       else if (e.type === 'bomb') { audio.power('fuse', vol); b.boomAt = b.tick + BOMB_FUSE_TICKS; }
       else if (e.type === 'attack') audio.play(mine ? 'send' : 'warn', { vol: mine ? 1 : 0.8 });

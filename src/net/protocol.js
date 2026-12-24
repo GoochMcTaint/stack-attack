@@ -1,2 +1,2 @@
 // Raise this whenever game rules or messages change: both sides must simulate identically.
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;

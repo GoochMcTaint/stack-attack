@@ -187,3 +187,5 @@ dt,dd{margin:0}dd{text-align:right}
 #panel section.bare{top:0;margin:auto 5% auto auto;width:36%;padding:0}button.big{min-height:36px;font-size:25px;margin-bottom:17px}
 #coach{left:auto;right:8px;top:8px;transform:none;width:min(300px,38%);grid-template-columns:minmax(0,1fr)}#coachFace{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.ability{margin:6px 0 10px;line-height:1.15}.ability b{display:inline-block;padding:0 7px;margin-right:3px;background:#241627;color:#ffe14a;font-weight:400}#rivalAbility:not([hidden]){display:table;margin:2px auto -10px;padding:2px 9px;background:#241627;color:#fff6dc;text-shadow:none}#rivalAbility b{padding:0}

@@ -30,7 +30,7 @@ export class OnlineClient {
       case 'error': this.on.error?.(m.text); break;
       case 'searching': this.on.status?.(`Looking for a player rated near ${m.rating} (within ${m.range})`); break;
       case 'start':
-        this.session = new LockstepSession({ seed: m.seed, side: m.side, send: (x) => this.send(x) });
+        this.session = new LockstepSession({ seed: m.seed, side: m.side, chars: m.chars, send: (x) => this.send(x) });
         this.on.start?.(this.session, m);
         break;
       case 'in': this.session?.remoteInput(m.f, m.b); break;

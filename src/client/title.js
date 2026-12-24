@@ -121,7 +121,7 @@ export class MenuArt {
   }
 
   // Before a battle. t: seconds since it opened.
-  splash({ left, right, names, heading, line, wear = [] }, t) {
+  splash({ left, right, names, heading, line, wear = [], tricks = [] }, t) {
     const v = this.view, { g, W, H } = v, k = v.calm ? 1 : ease(t * 2.4), tall = W < H;
     const half = (flip) => { g.beginPath(); if (tall) { g.moveTo(0, flip ? H : 0); g.lineTo(W, flip ? H : 0); g.lineTo(W, H * 0.44); g.lineTo(0, H * 0.56); } else { g.moveTo(flip ? W : 0, 0); g.lineTo(flip ? W : 0, H); g.lineTo(W * 0.44, H); g.lineTo(W * 0.56, 0); } g.closePath(); };
     // On a phone the rival is above; on a wide screen, to the right.
@@ -139,7 +139,8 @@ export class MenuArt {
       drawCharacter(g, id, 'normal', x + slide, y, z, { dpr: v.dpr, flip: face < 0, wear: face > 0 ? wear : [] }); g.restore();
     }
     g.strokeStyle = '#fff6dc'; g.lineWidth = 8; g.beginPath(); if (tall) { g.moveTo(-9, H * 0.56); g.lineTo(W + 9, H * 0.44); } else { g.moveTo(W * 0.44, H + 9); g.lineTo(W * 0.56, -9); } g.stroke();
-    for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93, tall ? 34 : 46, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');
+    for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93 - (tricks.length ? 6 : 0), tall ? 34 : 46, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');
+    for (const [, , , x, , face] of sides) { const trick = tricks[face > 0 ? 0 : 1]; if (trick) v.label(trick, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 12 : H * 0.4 + 28) : H * 0.93 + 29, tall ? 17 : 19, '#ffe14a', tall ? (face > 0 ? 'right' : 'left') : 'center'); }
     const pop = v.calm ? 1 : 1 + 1.5 * (1 - ease((t - 0.25) * 4)); g.globalAlpha = v.calm ? 1 : ease((t - 0.25) * 6); v.label('VS', W / 2, H / 2, Math.min(130, W * 0.24) * pop, '#ffe788'); g.globalAlpha = 1;
     v.label(heading, W / 2, 30, 26);
     if (line && (t > 0.6 || v.calm)) {

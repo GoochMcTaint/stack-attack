@@ -45,11 +45,11 @@ export class Bot {
 
   // Returns the buttons held this tick.
   update(board) {
-    if (board.frozen) return 0;
+    if (board.frozen || board.nap) return 0;
     this.holding = board.held === null ? 0 : this.holding + 1;
     if (this.tapped) { this.tapped = false; return 0; } // release between taps
     if (this.wait > 0) { this.wait--; return 0; }
-    if (this.holding && this.wantsPower(board)) { this.tapped = true; this.wait = this.cfg.think; return BTN.POWER; }
+    if (this.holding && this.wantsPower(board)) { this.tapped = true; this.wait = this.cfg.think; this.holding = 1; return BTN.POWER; }
     if (!this.plan) {
       if (board.busy) return 0;
       const g = snapshot(board);
@@ -82,6 +82,8 @@ export class Bot {
     else if (cur.y > y) bit = BTN.DOWN;
     else { bit = BTN.SWAP; this.plan = null; }
     if (this.plan && --p.ttl <= 0) this.plan = null;
+    // Reversed controls: a good CPU mostly remembers, a weak one keeps going the wrong way.
+    if (board.roll && this.rng.int(1000) >= 100 + this.cfg.miss * 1400) bit = { [BTN.LEFT]: BTN.RIGHT, [BTN.RIGHT]: BTN.LEFT, [BTN.UP]: BTN.DOWN, [BTN.DOWN]: BTN.UP }[bit] || bit;
     this.tapped = true;
     this.wait = this.plan ? this.cfg.moveEvery - 2 : this.cfg.think;
     return bit;

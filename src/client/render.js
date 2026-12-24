@@ -7,6 +7,8 @@ import { paintBackdrop, pixelSize } from './backdrop.js';
 import { Sprites, PALETTE } from './blocks.js';
 import { ScoreBars, BAR } from './score.js';
 import { POWER_LOOK, box, oval } from './sprites.js';
+import { ABILITIES } from '../shared/abilities.js';
+import { drawAbilities, deathRoll, onCursor, onSlot, drawStrike, meter, gooTile, acting } from './abilities.js';
 
 const { COLS, ROWS } = C;
 export const FONT = '"Jersey 20","Trebuchet MS",sans-serif';
@@ -39,7 +41,7 @@ export class Renderer {
   get tally() { return this.score.tally; } // points that landed since last asked, for sound
   setInsets(i) { Object.assign(this.insets, i); this.layout(); }
   setStage(chars, home, wear = [[], []]) { this.stage = { chars, home, wear }; this.layout(); }
-  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; }
+  reset() { this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.shifted = [-99, -99]; this.boards = []; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
@@ -113,7 +115,7 @@ export class Renderer {
 
   // Turn engine events into short decorative effects. They never pause the game.
   collect(match) {
-    this.age++; this.follow(match); this.score.collect(match);
+    this.age++; this.boards = match.boards; this.follow(match); this.score.collect(match);
     match.boards.forEach((b, i) => {
       const born = b.rowsRisen;
       for (const e of b.events) {
@@ -128,6 +130,16 @@ export class Renderer {
         if (e.type === 'collect') this.flights.push({ board: i, x: e.x, y: e.y, kind: e.kind, kept: e.kept, t: 0, life: e.kept ? 34 : 46 });
         if (e.type === 'launch') { this.flights.push({ board: i, kind: e.kind, attack: true, t: 0, life: C.POWER_FLIGHT_TICKS }); this.shout[i] = 40; }
         if (e.type === 'hit') { this.banner[i] = { kind: e.kind, t: 0, life: 62 }; this.shake[i] = this.calm ? 0 : 16; }
+        if (e.type === 'ability') {
+          const self = e.name === 'forget', other = 1 - i; this.fired[i] = 60; this.shout[i] = 70;
+          if (self) { this.banner[i] = { ability: 'forget', t: 0, life: 80 }; this.banner[other] = { ability: 'forget', text: `Next power-up x${C.FORGET_USES}!`, t: 0, life: 90 }; if (!this.calm) this.shake = [20, 26]; }
+          else this.flights.push({ board: i, ability: e.name, t: 0, life: C.ABILITY_FLIGHT_TICKS });
+        }
+        if (e.type === 'struck') { this.banner[i] = { ability: e.name, t: 0, life: 70 }; this.shake[i] = this.calm ? 0 : e.name === 'roar' ? 40 : 18; if (e.name === 'flap') this.gale[i] = C.FLAP_TICKS; }
+        if (e.type === 'tricked') { const gone = POWER_LOOK[e.kind].mine; this.banner[i] = { ability: 'tricky', text: gone ? 'Stolen!' : 'Backfired!', t: 0, life: 70 }; this.shout[1 - i] = 60; this.flights.push({ board: i, kind: e.kind, ...(gone ? { attack: true } : { back: true }), t: 0, life: C.POWER_FLIGHT_TICKS }); }
+        if (e.type === 'recall') this.slotPop[i] = 14;
+        if (e.type === 'shift') this.shifted[i] = this.age;
+        if (e.type === 'goo' || e.type === 'unstick') this.fx[i].push({ kind: 'goo', x: e.x, y: e.y, born, t: 0, life: 26 });
         if (e.type === 'ball') { this.banner[i] = { kind: C.POWERS.indexOf('pinball'), t: 0, life: 40 }; this.shout[i] = 40; }
         if (e.type === 'ping' && e.hit && !this.calm) this.shake[i] = Math.max(this.shake[i], 5);
         if (e.type === 'stuck') { this.tug[i] = 16; this.tugY[i] = e.y; }
@@ -160,6 +172,8 @@ export class Renderer {
       if (this.shout[i] > 0) this.shout[i]--;
       if (this.slotPop[i] > 0) this.slotPop[i]--;
       if (this.tug[i] > 0) this.tug[i]--;
+      if (this.gale[i] > 0) this.gale[i]--;
+      if (this.fired[i] > 0) this.fired[i]--;
       if (this.banner[i] && ++this.banner[i].t >= this.banner[i].life) this.banner[i] = null;
       const boom = this.bombs[i];
       if (boom && ++boom.t === C.BOMB_FUSE_TICKS) { this.banner[i] = { kind: 1, t: 0, life: 48 }; this.shake[i] = this.calm ? 0 : 22; }
@@ -245,6 +259,9 @@ export class Renderer {
     if (b.surge > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 1.7) * s * 0.07, Math.cos(this.age * 2.3) * s * 0.09); // rumble
     if (this.shake[i] > 0) g.translate(0, Math.sin(this.shake[i] * 1.9) * Math.min(5, this.shake[i] * 0.35));
     g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip();
+    const well = { x: w.x, y: w.y, w: bw, h: bh };
+    if (b.roar > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 2.1) * s * 0.06, 0);
+    if (match.winner === null) deathRoll(this, b, well);
     // Colorblind: gray tiles, flickering back to color at the end.
     const gray = b.gray > 0 && match.winner === null && (this.calm || b.gray > 42 || Math.floor(b.gray / 6) % 2 === 0);
     const tileOf = (c, scared, rock) => (rock ? this.sprites.rock(c) : (gray ? this.sprites.gray(c, scared ? 'scared' : 'normal') : this.sprites.block(c, scared)));
@@ -260,18 +277,20 @@ export class Renderer {
       if (k.s === CLEAR && k.t <= k.p) continue; // already popped, still holding the stack up
       let dx = 0, dy = 0, sx = 1, sy = 1, sprite = null;
       if (k.mix) { // scrambling: blocks spin and flicker through colors, then settle
-        const left = k.t / C.SCRAMBLE_TICKS, c = k.t > 9 ? (Math.floor(this.age / 3) + x * 3 + y * 5) % 4 : k.c;
+        const left = Math.min(1, k.t / C.SCRAMBLE_TICKS), c = k.t > 9 ? (Math.floor(this.age / (k.wind ? 7 : 3)) + x * 3 + y * 5) % 4 : k.c;
         g.save(); g.translate(px(x) + s / 2, py(y) + s / 2);
-        if (!this.calm) { g.translate(Math.sin(this.age * 0.5 + y * 2) * s * 0.35 * left, Math.cos(this.age * 0.45 + x * 2) * s * 0.35 * left); g.rotate(left * left * Math.PI * 4 * (x % 2 ? 1 : -1)); }
+        if (k.wind && !this.calm) { const away = slot ? 1 : -1; g.translate(away * left * s * (0.45 + Math.sin(this.age * 0.33 + y * 0.9 + x * 0.4) * 0.6), Math.sin(this.age * 0.21 + x * 1.7) * s * 0.3 * left); g.rotate(away * left * (0.3 + Math.sin(this.age * 0.4 + x + y) * 0.35)); } // blown downwind, fluttering
+        else if (!this.calm) { g.translate(Math.sin(this.age * 0.5 + y * 2) * s * 0.35 * left, Math.cos(this.age * 0.45 + x * 2) * s * 0.35 * left); g.rotate(left * left * Math.PI * 4 * (x % 2 ? 1 : -1)); }
         const z = s * (1 - 0.25 * Math.sin(left * Math.PI)); g.drawImage(tileOf(c, true), -z / 2, -z / 2, z, z); g.restore(); continue;
       }
       if (k.s === SWAP) { const f = k.t / C.SWAP_TICKS; dx = -k.dx * f; dy = -k.dy * f; }
       if (k.s === FALL) dy = k.t / C.FALL_TICKS;
-      const scared = lost || k.v || heights[x] >= ROWS - C.DANGER_ROWS;
+      const scared = lost || k.v || b.roar > 0 || heights[x] >= ROWS - C.DANGER_ROWS;
       if (!this.calm && k.s === IDLE) {
         const since = this.age - (this.landed.get(k) ?? -99);
         if (since < 14) { const q = Math.sin(since / 14 * Math.PI * 2) * (1 - since / 14) * 0.26; sy = 1 - q; sx = 1 + q * 0.6; } // landing squash
         else if (match.winner === i) dy = Math.abs(Math.sin((this.age + x * 5) * 0.13)) * 0.22; // winners dance
+        else if (this.age - this.shifted[i] < 9) sx = Math.abs(Math.cos((this.age - this.shifted[i] + 1) / 10 * Math.PI)); // turning over to a new color
         else if (scared && !lost && !k.v) { const q = Math.sin(this.age * 0.42 + y) * 0.07; sy = 1 - Math.abs(q); sx = 1 + q * 0.4; dy = Math.max(0, q); } // danger wobble
       }
       let flash = 0;
@@ -283,6 +302,7 @@ export class Renderer {
       }
       const X = px(x + dx) + s * (1 - sx) / 2, Y = py(y + dy) + s * (1 - sy); // squash from the base
       g.drawImage(sprite || tileOf(k.c, !!scared, k.rock), X, Y, s * sx, s * sy);
+      if (k.goo) gooTile(this, X, Y, s * sx, s * sy, x * 3 + y);
       if (k.c >= C.POWER_BASE && k.s !== CLEAR) { // power-ups glow so they stand out in the stack
         const q = this.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.age * 0.13);
         g.strokeStyle = '#ffffff'; g.globalAlpha = 0.35 + q * 0.6; g.lineWidth = s * (0.08 + q * 0.1); g.beginPath(); g.rect(X - s * 0.02, Y - s * 0.02, s * 1.04, s * 1.04); g.stroke(); g.globalAlpha = 1;
@@ -309,6 +329,7 @@ export class Renderer {
     this.vines(b, i, w, py);
     if (gray) { g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(w.x, w.y, bw, bh); g.restore(); }
     this.effects(b, i, w, px, py);
+    if (match.winner === null) drawAbilities(this, b, i, well, false);
     if (b.ball) this.pinball(b, i);
     if (lost) { g.fillStyle = '#0b2b3399'; g.fillRect(w.x, w.y, bw, bh); }
     if (b.topTimer > 0 && b.topTimer % 20 < 10) { g.fillStyle = '#ef5a3c55'; g.fillRect(w.x, w.y, bw, bh); }
@@ -317,6 +338,11 @@ export class Renderer {
       if (f.kind === 'chip') { // stone flaking off a petrified block
         const p = f.t / f.life, u = Math.max(1, Math.round(s * this.dpr / 16)) / this.dpr, cx = px(f.x + 0.5), cy = py(f.y + b.rowsRisen - f.born - 0.5);
         for (let k = 0; k < 10; k++) { const a = k * 0.628 + 0.3, d = s * (0.3 + p * (0.5 + k % 3 * 0.25)), z = u * (3 + k % 3) * (1 - p * 0.6); g.fillStyle = k % 2 ? '#98a1ae' : '#59616e'; g.fillRect(cx + Math.cos(a) * d - z / 2, cy + Math.sin(a) * d + p * p * s * 1.4 - z / 2, z, z); }
+        continue;
+      }
+      if (f.kind === 'goo') { // blobs flying off, or landing
+        const p = f.t / f.life, u = Math.max(2, Math.round(s / 7)), cx = px(f.x + 0.5), cy = py(f.y + b.rowsRisen - f.born - 0.5);
+        for (let k = 0; k < 8; k++) { const a = k * 0.785 + f.x, d = s * (0.3 + p * (0.7 + k % 3 * 0.3)), z = u * (3 - p * 2); g.fillStyle = '#1d5a08'; g.fillRect(cx + Math.cos(a) * d - z / 2 - 1, cy + Math.sin(a) * d + p * p * s * 1.6 - z / 2 - 1, z + 2, z + 2); g.fillStyle = k % 3 ? '#86e02a' : '#efffc8'; g.fillRect(cx + Math.cos(a) * d - z / 2, cy + Math.sin(a) * d + p * p * s * 1.6 - z / 2, z, z); }
         continue;
       }
       if (f.kind === 'snip') { // cut vines: a flash, then leaves and stems fly off
@@ -368,12 +394,26 @@ export class Renderer {
       box(g, w.x + 4, y, bw - 8, 15, 2, '#1e1728e0'); box(g, w.x + 6, y + 2, Math.max(4, (bw - 12) * b.gray / C.COLORBLIND_TICKS), 11, 0, '#b9b9c0');
       this.label('Colorblind', w.x + bw / 2, y + 8, 13);
     }
+    if (match.winner === null) {
+      let y = w.y + 4 + (b.stop > 0 ? 17 : 0) + (b.surge > 0 ? 18 : 0) + (b.gray > 0 ? 18 : 0);
+      const tricked = b.tricked ? [['tricky', 1, 1]] : [];
+      for (const [name, left, total] of [...acting(this, b, i), ...tricked]) {
+        if (name === 'nap') continue;
+        const look = ABILITIES[name]; box(g, w.x + 4, y, bw - 8, 15, 2, '#1e1728e0'); box(g, w.x + 6, y + 2, Math.max(4, (bw - 12) * left / total), 11, 0, look.deep);
+        this.label(look.bar || 'Next power-up tricked', w.x + bw / 2, y + 8, Math.min(13, bw / 13), look.color); y += 18;
+      }
+    }
     const h = i === info.side ? this.hint : null, there = h && h.x === b.cursor.x && h.y === b.cursor.y && !!h.v === b.cursor.vertical;
     g.save(); g.beginPath(); g.rect(w.x - s, w.y - s, bw + s * 2, bh + s * 1.3); g.clip();
     if (h) this.point(h, px, py, there);
-    if (match.winner === null) this.cursor(b.cursor, px, py, !!h);
+    if (match.winner === null) {
+      if (b.roar > 0 && !this.calm) g.translate(Math.sin(this.age * 2.7) * s * 0.17, Math.cos(this.age * 3.3) * s * 0.12);
+      deathRoll(this, b, well); this.cursor(b.cursor, px, py, !!h);
+      const c = b.cursor; onCursor(this, b, px(c.x), py(c.y + (c.vertical ? 1 : 0)), s * (c.vertical ? 1 : 2), s * (c.vertical ? 2 : 1));
+    }
     if (b.freeze > 0) this.ice(b.cursor, px, py);
     g.restore();
+    if (match.winner === null && b.nap > 0) { g.save(); g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip(); drawAbilities(this, b, i, well, true); g.restore(); }
     // How full the whole board is, in the outer edge of the frame, since the top is not always in view.
     const tall = this.tall[i], fullest = (ROWS - C.DANGER_ROWS) / ROWS, gx = slot ? w.x + bw + 2 : w.x - 7, hot = tall >= fullest;
     g.fillStyle = '#1e1728'; g.fillRect(gx, w.y, 5, bh);
@@ -394,7 +434,7 @@ export class Renderer {
     }
     const n = this.banner[i];
     if (n && match.winner === null) {
-      const look = n.shove ? { hit: `Shoved ${n.shove}!`, color: '#ffb52e', deep: '#8a3a08' } : POWER_LOOK[n.kind], grow = this.calm ? 1 : n.t < 8 ? 0.3 + n.t * 0.11 : 1.07 - Math.min(0.07, (n.t - 8) * 0.012), z = Math.min(44, bw * 0.19) * grow;
+      const look = n.ability ? { ...ABILITIES[n.ability], ...(n.text && { hit: n.text }) } : n.shove ? { hit: `Shoved ${n.shove}!`, color: '#ffb52e', deep: '#8a3a08' } : POWER_LOOK[n.kind], grow = this.calm ? 1 : n.t < 8 ? 0.3 + n.t * 0.11 : 1.07 - Math.min(0.07, (n.t - 8) * 0.012), z = Math.min(44, bw * 0.19, bw * 1.75 / look.hit.length) * grow;
       g.save(); g.globalAlpha = Math.min(1, (n.life - n.t) / 10); g.translate(w.x + bw / 2, w.y + bh * 0.36); g.rotate(-0.06);
       const half = bw * 0.5 * Math.min(1, n.t / 5 + (this.calm ? 1 : 0.2));
       g.fillStyle = '#241627'; g.fillRect(-half, -z * 0.95, half * 2, z * 1.9); g.fillStyle = look.deep; g.fillRect(-half, -z * 0.95 + 4, half * 2, z * 1.9 - 8);
@@ -415,9 +455,10 @@ export class Renderer {
     const g = this.g, { x, y, z } = this.slotAt(i ^ info.side), pop = this.slotPop[i];
     const arriving = this.flights.some((f) => f.board === i && f.kept);
     box(g, x - z / 2 - 2, y - z / 2 - 2, z + 4, z + 4, z * 0.28, '#12343a'); box(g, x - z / 2, y - z / 2, z, z, z * 0.24, '#fff6dc40');
-    if (b.held === null || arriving) return;
+    if (b.held === null || arriving) return onSlot(this, b, i, x, y, z);
     const q = z * (this.calm ? 1 : 1 + Math.sin(this.age * 0.12) * 0.04 + pop * 0.035);
     g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(this.icon(b.held), x - q / 2, y - q / 2, q, q); g.restore();
+    onSlot(this, b, i, x, y, z);
   }
   icon(kind) { this.icons ||= new Sprites(184); return this.icons.icon(kind); }
 
@@ -425,9 +466,16 @@ export class Renderer {
   fly(match, info) {
     const g = this.g, s = this.s;
     for (const f of this.flights) {
+      if (f.ability) {
+        const a = this.wells[f.board ^ info.side], t = this.wells[1 - (f.board ^ info.side)], mid = (q, y) => ({ x: q.x + s * COLS / 2, y: q.y + s * this.rows * y });
+        drawStrike(this, f, mid(a, 0.6), mid(t, 0.42)); continue;
+      }
       const slot = f.board ^ info.side, home = this.slotAt(slot), p = f.t / f.life, look = POWER_LOOK[f.kind];
       let x, y, z, rot = 0, alpha = 1;
-      if (f.attack) {
+      if (f.back) { // out toward the rival, then straight back
+        const t = this.wells[slot], out = this.wells[1 - slot], mx = (home.x + out.x + s * COLS / 2) / 2, e = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55, to = p < 0.45 ? home : { x: t.x + s * COLS / 2, y: t.y + s * this.rows * 0.36 };
+        x = to.x + (mx - to.x) * e; y = to.y + (home.y + s * 3 - to.y) * e; z = home.z + s * 2 * p; rot = this.calm ? 0 : -p * Math.PI * 5;
+      } else if (f.attack) {
         const t = this.wells[1 - slot], tx = t.x + s * COLS / 2, ty = t.y + s * this.rows * 0.36, e = p * p * (3 - 2 * p);
         x = home.x + (tx - home.x) * e; y = home.y + (ty - home.y) * e + Math.sin(p * Math.PI) * s * 2; z = home.z + (s * 4.5 - home.z) * e; rot = this.calm ? 0 : p * Math.PI * 4;
         for (let k = 1; k < 6 && !this.calm; k++) { const q = Math.max(0, e - k * 0.05); oval(g, home.x + (tx - home.x) * q, home.y + (ty - home.y) * q, z * 0.34 * (1 - k * 0.14), z * 0.34 * (1 - k * 0.14), look.color + '66'); }
@@ -438,9 +486,9 @@ export class Renderer {
         else { x = x0; y = y0 - s * 0.8 * Math.sin(Math.min(1, p * 2) * Math.PI / 2) + q * s * 3; z = s * 1.6; rot = q; alpha = 1 - q; }
       }
       g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(rot); g.drawImage(this.icon(f.kind), -z / 2, -z / 2, z, z);
-      if (!f.attack && !f.kept) { g.strokeStyle = '#d92f2f'; g.lineWidth = z * 0.13; g.lineCap = 'round'; g.beginPath(); g.moveTo(-z * 0.36, -z * 0.36); g.lineTo(z * 0.36, z * 0.36); g.moveTo(z * 0.36, -z * 0.36); g.lineTo(-z * 0.36, z * 0.36); g.stroke(); }
+      if (!f.attack && !f.kept && !f.back) { g.strokeStyle = '#d92f2f'; g.lineWidth = z * 0.13; g.lineCap = 'round'; g.beginPath(); g.moveTo(-z * 0.36, -z * 0.36); g.lineTo(z * 0.36, z * 0.36); g.moveTo(z * 0.36, -z * 0.36); g.lineTo(-z * 0.36, z * 0.36); g.stroke(); }
       g.restore();
-      if (!f.attack && !f.kept) { g.globalAlpha = alpha; this.label('Already holding one', Math.max(80, Math.min(this.W - 80, x)), y - s * 1.6, 15); g.globalAlpha = 1; }
+      if (!f.attack && !f.kept && !f.back) { g.globalAlpha = alpha; this.label('Already holding one', Math.max(80, Math.min(this.W - 80, x)), y - s * 1.6, 15); g.globalAlpha = 1; }
     }
   }
 
@@ -576,7 +624,7 @@ export class Renderer {
   fighter(b, i, info, match, mid) {
     const g = this.g, slot = i ^ info.side, w = this.wells[slot], id = this.stage.chars[slot], s = this.s, bw = s * COLS;
     const shout = this.shout[i], lost = match.winner !== null && match.winner !== i && !match.blitz;
-    const mood = lost ? 'sad' : b.freeze || this.banner[i] && this.banner[i].kind !== 1 ? 'worried' : shout || match.winner === i ? 'happy' : b.danger ? 'worried' : 'normal';
+    const mood = lost ? 'sad' : b.nap ? 'blink' : b.freeze || b.roar || b.roll || b.shift || this.banner[i] && this.banner[i].kind !== 1 ? 'worried' : shout || match.winner === i ? 'happy' : b.danger ? 'worried' : 'normal';
     const wide = this.gap >= 110;
     const room = wide ? Math.min(this.gap * 0.94, s * this.rows * 0.36) : 46;
     const base = Math.max(1, Math.floor(room * this.dpr / PIXELS)) * PIXELS / this.dpr; // whole-pixel scale that fits
@@ -588,6 +636,7 @@ export class Renderer {
     const cx = wide ? mid : slot ? w.x + bw - 20 : w.x + 20;
     const foot = (wide ? (slot ? w.y + s * this.rows * 0.4 : w.y + s * this.rows + FRAME) : w.y - FRAME + 2) - 0;
     if (wide) { box(g, cx - base * 0.46, foot - 8, base * 0.92, 16, 8, who(id).theme.frame[1]); box(g, cx - base * 0.46, foot - 10, base * 0.92, 14, 7, who(id).theme.frame[0]); }
+    if (b.ability && wide) meter(this, b, id, cx - base * 0.5, foot - 11, base, 18, true); else if (b.ability) meter(this, b, id, w.x, w.y - 8, bw, 6, false);
     drawCharacter(g, id, look, cx, foot - (wide ? 8 : 0) - bob, size, { dpr: this.dpr, flip: !!slot, wear: this.stage.wear[slot] });
     if (shout > 40) {
       const text = who(id).shout, z = wide ? Math.min(34, this.gap * 0.17) : 17, x = wide ? cx : slot ? w.x + bw * 0.42 : w.x + bw * 0.58;
