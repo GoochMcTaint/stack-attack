@@ -46,7 +46,9 @@ The game opens fullscreen on a Deck; elsewhere use `--fullscreen` or F11. The Wi
 | `src/shared/perks.js` | Adventure perks: every line, tier and effect |
 | `src/client/characters.js`, `pixels.js` | Sprite engine for the theme's characters |
 | `src/client/backdrop.js` | Turns a theme's scenery into pixel art |
-| `src/client/title.js` | Title screen and VS splash |
+| `src/client/stage.js` | The title scene, the podium after a match, fighters and carved frames |
+| `src/client/curtain.js` | The falling blocks between scenes |
+| `src/client/title.js` | Screens before a battle: VS splash and the walk to the next rival |
 | `src/net/` | Online play, client side |
 | `server/` | Match server: lobbies, ratings, skill-based queue, rooms (`hub.js` is the core) |
 | `headless/cli.js` | Terminal runner |

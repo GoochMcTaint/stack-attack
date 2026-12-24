@@ -7,7 +7,6 @@ import { PALETTE } from './blocks.js';
 import { FONT, textSize } from './render.js';
 import { pixelStar } from './icons.js';
 
-export const BAR = 26; // height it adds above the board
 const FLIGHT = 30; // ticks from block to bar
 const INK = '#1e1728';
 
@@ -74,16 +73,16 @@ export class ScoreBars {
     const v = this.view, { g, s, dpr } = v, bw = s * COLS;
     const snap = (n) => Math.round(n * dpr) / dpr, rect = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(snap(x), snap(y), snap(w), snap(h)); };
     match.boards.forEach((b, i) => {
-      const slot = i ^ info.side, well = v.wells[slot], q = this.sides[i], x = well.x - 9, y = well.y - 62 - BAR + 3, w = bw + 18, h = BAR - 3, small = w < 230, u = small ? 2 : 3;
+      const slot = i ^ info.side, well = v.wells[slot], q = this.sides[i], { x, y, w, h } = v.hud[slot], small = w < 230, u = small ? 2 : 3;
       // frame with stepped corners
-      rect(x + u, y, w - u * 2, h, INK); rect(x, y + u, w, h - u * 2, INK);
+      rect(x + u, y, w - u * 2, h, INK); rect(x, y + u, w, h - u * 2, INK); rect(x + u, y + h, w - u * 2, u, '#00000055');
       const glow = q.hot > 0 && (v.calm || Math.floor(v.age / 5) % 2 === 0);
       rect(x + u, y + u, w - u * 2, h - u * 2, glow ? '#7a2a12' : '#2f2840'); rect(x + u, y + u, w - u * 2, u * 0.67, glow ? '#ffb52e' : '#4c4366');
       if (q.hot > 0 && !v.calm) for (let k = 0; k * u * 2 < w - u * 2; k++) { // little pixel flames along the top while a chain is hot
         const tall = Math.max(0, Math.round(Math.min(1, q.hot / 40) * (1.4 + Math.sin(k * 2.3 + v.age * 0.35) * 1.3 + Math.sin(k * 0.9 - v.age * 0.23))));
         if (tall) { rect(x + u + k * u * 2, y - tall * u * 0.7, u * 2, tall * u * 0.7 + 1, '#ff6a1f'); if (tall > 1) rect(x + u + k * u * 2, y - (tall - 1) * u * 0.7, u * 2, (tall - 1) * u * 0.7, '#ffd23d'); }
       }
-      const mid = y + h / 2 + 0.5, z = small ? 13 : 16;
+      const mid = y + h / 2 + 0.5, z = h * 0.5;
       // left: what the last match is worth. Points in blue, chain in red.
       const n = q.hand;
       if (n && n.t < 200) {
@@ -92,7 +91,7 @@ export class ScoreBars {
         rect(x + u * 2, y + u + 1 - pop, a, h - u * 2 - 2, '#2f86e8'); v.label(String(n.base), x + u * 2 + a / 2, mid - pop, z, '#ffffff', 'center', null);
         if (n.chain > 1) { rect(x + u * 2 + a + 2, y + u + 1 + slam, c, h - u * 2 - 2, '#e5473f'); v.label('x' + n.mult, x + u * 2 + a + 2 + c / 2, mid + slam, z, '#ffffff', 'center', null); }
       } else if (this.goals && i === info.side) {
-        this.stars ||= [pixelStar(false), pixelStar(true)]; const d = Math.max(1, Math.round((small ? 12 : 16) * dpr / 11)) * 11 / dpr;
+        this.stars ||= [pixelStar(false), pixelStar(true)]; const d = Math.max(1, Math.round(h * 0.6 * dpr / 11)) * 11 / dpr;
         g.imageSmoothingEnabled = false; for (let k = 0; k < 3; k++) g.drawImage(this.stars[+(k < this.got)], snap(x + u * 2 + k * (d + 1)), snap(mid - d / 2 - 1), d, d); g.imageSmoothingEnabled = true;
       } else v.label(this.best !== null && i !== info.side ? 'Your best' : 'Score', x + u * 3, mid, z, '#b9aede', 'left', null);
       if (this.goals && i === info.side) { // how far to the next star
@@ -101,7 +100,7 @@ export class ScoreBars {
       }
       // right: the score
       const mark = this.best !== null && i !== info.side, text = mark ? (this.best ? this.best.toLocaleString('en-US') : 'None yet') : q.rolled.toLocaleString('en-US'), grow = v.calm ? 1 : 1 + q.bump * 0.018;
-      g.save(); g.translate(x + w - u * 3, mid); g.scale(grow, grow); v.label(text, 0, 0, small ? 15 : 19, q.hot > 0 ? '#ffe14a' : q.bump ? '#fffbe8' : '#ffe788', 'right', small ? null : INK); g.restore();
+      g.save(); g.translate(x + w - u * 3, mid); g.scale(grow, grow); v.label(text, 0, 0, h * 0.6, q.hot > 0 ? '#ffe14a' : q.bump ? '#fffbe8' : '#ffe788', 'right', small ? null : INK); g.restore();
 
       // sparks: out to the nearest side, up along the frame, into the number
       const tx = x + w - (small ? 24 : 40), ty = mid;

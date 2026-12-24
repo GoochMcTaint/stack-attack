@@ -8,9 +8,6 @@ import { PALETTE } from './blocks.js';
 import { box } from './sprites.js';
 
 const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
-// Drops in, squashes, settles.
-const bounce = (t) => { if (t <= 0) return 0; if (t >= 1) return 1; return 1 - Math.abs(Math.cos(t * Math.PI * 2.5)) * (1 - t) ** 2; };
-
 // The logo's letters, 10 x 11, and the 20 x 21 tile they sit on.
 const GLYPH = {
   S: ['.########.', '##########', '###....###', '###.......', '#########.', '.#########', '.......###', '###....###', '##########', '.########.'],
@@ -20,7 +17,7 @@ const GLYPH = {
   K: ['###...####', '###..####.', '###.####..', '#######...', '######....', '#######...', '###.####..', '###..####.', '###...####', '###....###'],
 };
 const TILE = 20;
-function letterTile(ch, p) {
+export function letterTile(ch, p) {
   const c = document.createElement('canvas'); c.width = TILE; c.height = TILE + 1;
   const g = c.getContext('2d'), r = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
   const ink = '#1e1728';
@@ -43,36 +40,6 @@ export class MenuArt {
       this.cache.set(k, c);
     }
     v.g.setTransform(1, 0, 0, 1, 0, 0); v.g.drawImage(c, 0, 0); v.g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-  }
-
-  title(logo = true) {
-    const v = this.view, { g, W, H } = v, t = (performance.now() - this.start) / 1000, calm = v.calm;
-    this.backdrop('title', titleLook, true);
-    const P = pixelSize(W, H), at = (n) => Math.round(n / P) * P;
-    if (!calm) { // a few birds crossing, and glints on the water
-      for (let k = 0; k < 4; k++) {
-        const x = at(((t * (9 + k * 2) + k * 137) % (W + 120)) - 60), y = at(H * (0.3 + k * 0.045) + Math.sin(t + k * 2) * 6), up = Math.floor(t * 5 + k) % 2;
-        g.fillStyle = '#3b3458'; for (const [i, j] of up ? [[-2, -1], [-1, 0], [0, 1], [1, 0], [2, -1]] : [[-2, 1], [-1, 0], [0, 0], [1, 0], [2, 1]]) g.fillRect(x + i * P, y + j * P, P, P);
-      }
-      for (let k = 0; k < 14; k++) if ((Math.floor(t * 2.5) + k * 3) % 7 < 2) { g.fillStyle = k % 3 ? '#ffffff' : '#fff0b0'; g.fillRect(at(((k * 61) % 100) / 100 * W), at(H * (0.76 + ((k * 37) % 22) / 100)), P * 2, P); }
-    }
-    if (!logo) return;
-    const low = H < 480 && W > H, tall = W < 700 && !low;
-    const room = low ? 0 : tall ? 64 : W < 1060 ? 88 : 0; // the player's name and rank sit top left
-    const want = low ? Math.min(W * 0.52 / 6.3, H * 0.27) : Math.min(W * 0.94 / 6.3, H * (tall ? 0.13 : 0.17), room && !tall ? (H * 0.42 - room) / 2.2 : 132, 132);
-    const z = Math.max(1, Math.floor(want * v.dpr / TILE)) / v.dpr, s = z * TILE; // whole-pixel scale
-    const cx = low ? W * 0.29 : W / 2, top = low ? H * 0.2 : Math.max(room, tall ? H * 0.085 : H * 0.06), snap = (n) => Math.round(n * v.dpr) / v.dpr;
-    const colors = [0, 2, 3, 1, 0, 2, 1, 3, 2, 0, 1];
-    let n = 0;
-    g.save(); g.imageSmoothingEnabled = false;
-    for (const [r, word] of ['STACK', 'ATTACK'].entries()) for (let k = 0; k < word.length; k++, n++) {
-      const order = r ? k : 6 + k, f = calm ? 1 : bounce((t - order * 0.05) / 0.75); // the bottom row lands first
-      const x = snap(cx + (k - word.length / 2) * s * 1.04), y = snap(top + r * s * 1.07 - (1 - f) * H * 0.9);
-      this.tiles ||= new Map(); const key = word[k] + colors[n];
-      if (!this.tiles.has(key)) this.tiles.set(key, letterTile(word[k], PALETTE[colors[n]]));
-      g.drawImage(this.tiles.get(key), x, y, s, s + z);
-    }
-    g.restore();
   }
 
   // Behind character select and the other screens: that character's home.
@@ -122,7 +89,7 @@ export class MenuArt {
 
   // Before a battle. t: seconds since it opened.
   splash({ left, right, names, heading, line, wear = [], tricks = [] }, t) {
-    const v = this.view, { g, W, H } = v, k = v.calm ? 1 : ease(t * 2.4), tall = W < H;
+    const v = this.view, { g, W, H } = v, K = v.k, k = v.calm ? 1 : ease(t * 2.4), tall = W < H;
     const half = (flip) => { g.beginPath(); if (tall) { g.moveTo(0, flip ? H : 0); g.lineTo(W, flip ? H : 0); g.lineTo(W, H * 0.44); g.lineTo(0, H * 0.56); } else { g.moveTo(flip ? W : 0, 0); g.lineTo(flip ? W : 0, H); g.lineTo(W * 0.44, H); g.lineTo(W * 0.56, 0); } g.closePath(); };
     // On a phone the rival is above; on a wide screen, to the right.
     const sides = tall ? [[right, names[1], false, W * 0.6, H * 0.45, -1], [left, names[0], true, W * 0.38, H * 0.93, 1]] : [[left, names[0], false, W * 0.25, H * 0.86, 1], [right, names[1], true, W * 0.75, H * 0.86, -1]];
@@ -138,18 +105,18 @@ export class MenuArt {
       const z = tall ? Math.min(W * 0.74, H * 0.36) : Math.min(W * 0.4, H * 0.68), slide = (1 - k) * (face > 0 ? -1 : 1) * W * 0.6;
       drawCharacter(g, id, 'normal', x + slide, y, z, { dpr: v.dpr, flip: face < 0, wear: face > 0 ? wear : [] }); g.restore();
     }
-    g.strokeStyle = '#fff6dc'; g.lineWidth = 8; g.beginPath(); if (tall) { g.moveTo(-9, H * 0.56); g.lineTo(W + 9, H * 0.44); } else { g.moveTo(W * 0.44, H + 9); g.lineTo(W * 0.56, -9); } g.stroke();
-    for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93 - (tricks.length ? 6 : 0), tall ? 34 : 46, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');
-    for (const [, , , x, , face] of sides) { const trick = tricks[face > 0 ? 0 : 1]; if (trick) v.label(trick, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 12 : H * 0.4 + 28) : H * 0.93 + 29, tall ? 17 : 19, '#ffe14a', tall ? (face > 0 ? 'right' : 'left') : 'center'); }
-    const pop = v.calm ? 1 : 1 + 1.5 * (1 - ease((t - 0.25) * 4)); g.globalAlpha = v.calm ? 1 : ease((t - 0.25) * 6); v.label('VS', W / 2, H / 2, Math.min(130, W * 0.24) * pop, '#ffe788'); g.globalAlpha = 1;
-    v.label(heading, W / 2, 30, 26);
+    g.strokeStyle = '#fff6dc'; g.lineWidth = 8 * K; g.beginPath(); if (tall) { g.moveTo(-9, H * 0.56); g.lineTo(W + 9, H * 0.44); } else { g.moveTo(W * 0.44, H + 9); g.lineTo(W * 0.56, -9); } g.stroke();
+    for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93 - (tricks.length ? 6 * K : 0), (tall ? 34 : 46) * K, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');
+    for (const [, , , x, , face] of sides) { const trick = tricks[face > 0 ? 0 : 1]; if (trick) v.label(trick, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 12 : H * 0.4 + 28) : H * 0.93 + 25 * K, (tall ? 17 : 19) * K, '#ffe14a', tall ? (face > 0 ? 'right' : 'left') : 'center'); }
+    const pop = v.calm ? 1 : 1 + 1.5 * (1 - ease((t - 0.25) * 4)); g.globalAlpha = v.calm ? 1 : ease((t - 0.25) * 6); v.label('VS', W / 2, H / 2, Math.min(130 * K, W * 0.24) * pop, '#ffe788'); g.globalAlpha = 1;
+    v.label(heading, W / 2, 30 * K, 26 * K);
     if (line && (t > 0.6 || v.calm)) {
-      const size = tall ? 18 : 24; g.font = `${textSize(size, v.dpr)}px ${FONT}`;
+      const size = (tall ? 18 : 24) * K; g.font = `${textSize(size, v.dpr)}px ${FONT}`;
       const words = line.split(' '), rows = [''], max = tall ? W * 0.62 : W * 0.32;
       for (const w of words) { const next = (rows.at(-1) + ' ' + w).trim(); if (g.measureText(next).width > max) rows.push(w); else rows[rows.length - 1] = next; }
-      const bw = Math.max(...rows.map((r) => g.measureText(r).width)) + 32, bh = rows.length * size * 1.3 + 22, x = tall ? 14 : W * 0.75 - bw / 2, y = tall ? 50 : H * 0.1;
+      const bw = Math.max(...rows.map((r) => g.measureText(r).width)) + 32 * K, bh = rows.length * size * 1.3 + 22 * K, x = tall ? 14 : W * 0.75 - bw / 2, y = tall ? 50 : H * 0.1;
       box(g, x - 3, y - 3, bw + 6, bh + 6, 3, '#1e1728'); box(g, x, y, bw, bh, 0, '#fffaf0');
-      rows.forEach((r, i) => v.label(r, x + bw / 2, y + 11 + size * 0.65 + i * size * 1.3, size, '#241627', 'center', null));
+      rows.forEach((r, i) => v.label(r, x + bw / 2, y + 11 * K + size * 0.65 + i * size * 1.3, size, '#241627', 'center', null));
     }
   }
 }

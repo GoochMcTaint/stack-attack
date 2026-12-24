@@ -53,8 +53,8 @@ export function paintBackdrop(g, W, H, look, { leaves = true, P = pixelSize(W, H
 }
 
 // The adventure path: one still picture and strips that scroll over it. y: the line feet stand on.
-export function paintPath(W, H, look, y) {
-  const P = pixelSize(W, H), u = Math.max(W, H) / 100, span = Math.ceil(W * 1.25 / P) * P;
+export function paintPath(W, H, look, y, P = pixelSize(W, H)) {
+  const u = Math.max(W, H) / 100, span = Math.ceil(W * 1.25 / P) * P;
   return {
     P, span,
     far: pixelate(W, H, P, (b) => { sun(b, W, H, u, look); PATH.far(b, W, H, u, look, y); }, look.sky),

@@ -15,9 +15,11 @@ import { rankOf, rankHint } from '../shared/rank.js';
 import { Lesson, STEPS, PARTS } from '../shared/lessons.js';
 import { Audio, soundEvents, BATTLE_SONGS } from './audio.js';
 import { ACTIONS, Input, keyName, padName, goodPad, DEFAULT_KEYS, DEFAULT_PAD, upgradeKeys } from './input.js';
-import { Renderer } from './render.js';
+import { Renderer, ENDING } from './render.js';
 import { MenuArt } from './title.js';
 import { Picker } from './pick.js';
+import { Stage } from './stage.js';
+import { Curtain } from './curtain.js';
 import { drawCharacter, sprite, walker } from './characters.js';
 import { itemIcon } from './wardrobe.js';
 import { SLOTS, ITEMS, cleanWear } from '../shared/items.js';
@@ -44,7 +46,7 @@ let keeping = 0;
 const keep = () => { if (globalThis.desktop?.saved) { clearTimeout(keeping); keeping = setTimeout(globalThis.desktop.saved, 150); } }; // the desktop app writes to disk, once for several saves in a row
 
 export function createApp() {
-  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), audio = new Audio();
+  const input = new Input(), view = new Renderer($('view')), art = new MenuArt(view), picker = new Picker(view, art), audio = new Audio(), stage = new Stage(view), curtain = new Curtain($('curtain'), audio, view.calm);
   // mode: menu, splash, play, pause, online, over
   const app = {
     input, view, audio, mode: 'menu', screen: 'title', match: null, bots: [null, null], side: 0, names: ['', ''],
@@ -79,20 +81,41 @@ export function createApp() {
     app.screen = id; shownAt = performance.now(); if (id !== 'result') tell(); // leaving before the news was told
     $('panel').hidden = !id;
     for (const s of $('panel').children) s.hidden = s.id !== id;
-    if (!id) { document.activeElement?.blur(); return; }
+    if (!id) { $('prompts').hidden = true; document.activeElement?.blur(); return; }
     $('panel').scrollTop = 0; fit();
     if (id === 'title') { const r = rankOf(progress.rank); $('meName').textContent = myName(); $('meRank').textContent = r.name; badge($('meBadge'), r); topButton(); }
     if (id === 'levelMenu') for (const b of all('[data-start]')) { const s = bestFor(b.dataset.start); b.dataset.tip = s ? `Your best: ${points(s)}` : 'No score yet.'; }
+    $('panel').querySelectorAll('.menu').forEach((s) => { if (!s.hidden) document.documentElement.style.setProperty('--head', `url(${headOf(hero)})`); }); prompts();
     if (id === 'title') $('learn').classList.toggle('new', !load('learned', false)); // newcomers are pointed at the tutorial
     const first = $(id).querySelector('[aria-pressed=true]:not([hidden])') || [...$(id).querySelectorAll('button,input')].find(seen);
     if (first?.tagName !== 'INPUT') first?.focus({ preventScroll: true });
   }
 
+  // The hero's head marks the line you are on.
+  const heads = {}, headOf = (id) => heads[id] ||= copy(sprite(id, 'happy'), HEAD).toDataURL();
+  // What the buttons do here, along the bottom of every menu that lies over a scene.
+  function prompts() {
+    const el = app.screen && $(app.screen), on = !!el?.classList.contains('menu') && !lesson; $('prompts').hidden = !on; if (!on) return;
+    const pad = device === 'pad', key = (n, text) => { const s = document.createElement('span'), k = pad ? pixelButton(padName(n, input.family)) : Object.assign(document.createElement('kbd'), { textContent: { 0: 'Enter', 1: 'Esc' }[n] }); s.append(k, text); return s; }, tip = document.createElement('em');
+    tip.textContent = document.activeElement?.dataset?.tip || ''; $('prompts').replaceChildren(key(0, 'Select'), ...(app.screen === 'title' ? (pad ? [key(3, 'Profile')] : []) : [key(1, 'Back')]), tip);
+  }
+  // Leaving one scene for another happens behind falling blocks. Moving between menus over the same scene does not.
+  const swapTo = (change) => curtain.play(change);
+  const SCENE = '#toProfile,#toOptions,#learn,#ready,#toPowers,[data-start],[data-mode],#resumeSave,#runAgain,#runDone,#leaveLadder,#endDone,#fight,#again,#toMenu,#backMenu,#quit,#perkCards button';
+  $('panel').addEventListener('click', (e) => { // pressed: hold the button's own action until the screen is covered
+    const b = e.target.closest('button'); if (!b) return;
+    if (curtain.busy && !b.passing) { e.stopPropagation(); e.preventDefault(); return; }
+    if (b.passing || curtain.calm || !b.matches(SCENE) || (b.id === 'quit' && kind === 'run' && !quitting) || (b.id === 'ready') || (b.closest('#perkCards') && performance.now() - shownAt < 350)) return;
+    e.stopPropagation(); e.preventDefault(); audio.play('click'); swapTo(() => { b.passing = true; b.click(); b.passing = false; });
+  }, true);
+  $('panel').addEventListener('pointerover', (e) => { const b = e.target.closest('.menu button'); if (b && e.pointerType === 'mouse' && document.activeElement !== b) b.focus({ preventScroll: true }); });
+  $('panel').addEventListener('focusin', (e) => { if (e.target.closest('.menu')) prompts(); });
   const seen = (el) => el.getClientRects().length > 0; // on screen. offsetParent would miss fixed ones, such as the profile button
   // Nobody should have to scroll on a wide screen: a page that is too tall is shrunk until it fits.
   function fit() {
     const el = app.screen && $(app.screen);
-    if (!el || el.classList.contains('bare') || app.screen === 'ladder' || app.screen === 'pick') return;
+    if (app.screen === 'result') { el.style.zoom = ''; for (let i = 0, z = 1; i < 4 && el.scrollHeight > el.clientHeight + 1; i++) el.style.zoom = z = Math.max(0.6, z * el.clientHeight / el.scrollHeight - 0.01); return; }
+    if (!el || el.classList.contains('menu') || app.screen === 'ladder' || app.screen === 'pick') return;
     el.style.zoom = '';
     if (innerWidth < innerHeight) return;
     for (let i = 0, z = 1; i < 4; i++) { // narrower text wraps differently, so look again after each step
@@ -114,8 +137,13 @@ export function createApp() {
     if (f >= 1) { heldFrom = 0; endTutorial(false); }
   }
 
-  function toTitle() { hangUp(); walkedTo = ''; hero = mine; app.mode = 'menu'; app.match = null; art.replay(); audio.setSong('menu', 0); show('title'); }
-  function back() { BACK[app.screen]?.(); }
+  function toTitle() { hangUp(); walkedTo = ''; hero = mine; app.mode = 'menu'; app.match = null; audio.setSong('menu', 0); show('title'); }
+  stage.restart();
+  function back() {
+    if (curtain.busy) return;
+    const far = ['pick', 'powers', 'profile', 'options', 'ladder', 'perkPick', 'runEnd', 'lobby'].includes(app.screen) && !(app.screen === 'pick' && picker.locked) && !(app.screen === 'perkPick' && $('perkCards').className === 'colors'); // back across scenes
+    if (far) swapTo(() => BACK[app.screen]?.()); else BACK[app.screen]?.();
+  }
 
   // ---- choosing a character, before every game ---------------------------
   // foe: the same line-up, for the rival. done(id) runs once someone is chosen.
@@ -139,7 +167,7 @@ export function createApp() {
   $('confirm').onclick = () => {
     if (picker.locked) return;
     const { done } = choosing, id = picker.id; audio.voice(id, { big: true }); audio.play('bank', { chain: 4 });
-    setTimeout(() => { if (app.screen === 'pick') done(id); }, picker.lock());
+    setTimeout(() => { if (app.screen === 'pick') swapTo(() => done(id)); }, picker.lock());
   };
   let swipe = null; // a finger dragged across the line-up turns it
   $('pick').addEventListener('pointerdown', (e) => { swipe = e.target.closest('button') ? null : e.clientX; });
@@ -494,7 +522,7 @@ export function createApp() {
     if (kind === 'campaign' && !wasOnline) extra.push(['Story score', points(campaign.score || 0) + (runBest ? ', new best' : '')]);
     if (kind === 'run' && !wasOnline) extra.push(['Run score', points(run.score) + (runBest ? ', new best' : '')]);
     if (kind === 'cpu' && !wasOnline) { const fresh = won && record('cpu', current.level, me.score); extra.push([`Best win on ${title(level)}`, points(best.cpu[current.level] || 0) + (fresh ? ', new best' : '')]); }
-    if (kind === 'blitz') extra.push([`Best on ${title(current.difficulty)}`, points(bestFor(current.difficulty))]);
+    if (kind === 'blitz') extra.push([`Best on ${title(current.difficulty)}`, points(bestFor(current.difficulty) || 0)]);
     $('stats').innerHTML = [['Score', points(me.score)], ...extra, ...(m.blitz ? [] : [['Time', mmss(Math.floor(m.clock / 60))]]), ['Biggest combo', me.bestCombo], ['Longest chain', me.bestChain]]
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
     const [a, b, go, leave] = wasOnline ? ['Back to lobbies', 'Leave', lobby, toTitle]
@@ -507,7 +535,7 @@ export function createApp() {
     $('backMenu').hidden = leave === toTitle; // the other button already leads out
     $('starShow').hidden = (m.winner === 'draw' && kind !== 'blitz') || verdict === 'Connection lost' || verdict === 'Match cancelled'; $('starShow').ariaLabel = `${got} of 3 stars`;
     $('rankRow').hidden = !rank; $('rankRow').classList.remove('up'); $('rankRow').querySelector('small').textContent = '';
-    award = { got, rank, down: 0, step: rank ? paintRank($('rankRow'), rank[0], rank[1], 0) : 0, done: false };
+    $('result').classList.toggle('lost', !won); award = { won: !!won, got, rank, down: 0, step: rank ? paintRank($('rankRow'), rank[0], rank[1], 0) : 0, done: false };
     show('result');
   }
   // The stars land, then the rank counts up, then anything unlocked is announced.
@@ -655,7 +683,7 @@ export function createApp() {
     if (d === device && (d !== 'pad' || family === input.family)) return;
     device = d; family = input.family; powerKey(); document.body.classList.toggle('pad', d === 'pad'); topButton();
     if (lesson && lesson.step.type !== 'watch') { $('coachSay').dataset.text = words(lesson.step.say); if ($('coachDo').textContent) $('coachDo').textContent = words(lesson.step.todo); }
-    powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
+    prompts(); powerHow(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key);
   }
   addEventListener('pointerdown', (e) => using(e.pointerType === 'touch' ? 'touch' : 'keys'), true);
   addEventListener('keydown', () => using('keys'), true);
@@ -750,7 +778,7 @@ export function createApp() {
     if (roundDone(run, false, 0) === 'over') { save('adventure', null); return runOver(false); }
     save('adventure', run); path();
   };
-  $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('#pick')) audio.play('click'); });
+  $('panel').addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('button').passing && !e.target.closest('#pick')) audio.play('click'); });
 
   // Move focus to the nearest control in a direction.
   function go(dx, dy) {
@@ -775,6 +803,7 @@ export function createApp() {
     best?.focus(); best?.scrollIntoView({ block: 'nearest' });
   }
   addEventListener('keydown', (e) => {
+    if (curtain.busy) return e.preventDefault();
     if (app.mode === 'splash') { if (!e.repeat) skip(); return e.preventDefault(); }
     if (app.mode === 'tutorial') {
       if (e.code === 'Escape') return endTutorial(false);
@@ -791,7 +820,7 @@ export function createApp() {
     e.preventDefault(); go(...d);
   });
   addEventListener('keyup', (e) => { if (app.mode === 'tutorial' && e.code === 'Space') e.preventDefault(); });
-  const skip = () => { if (splash && performance.now() - splash.at > 500) beginBattle(); };
+  const skip = () => { if (splash && !curtain.busy && performance.now() - splash.at > 500) swapTo(beginBattle); };
   $('view').addEventListener('pointerdown', () => { if (app.mode === 'splash') skip(); });
   for (const t of ['pointerdown', 'pointerup', 'keydown']) addEventListener(t, () => audio.unlock(), true);
   const away = () => { if (app.mode === 'play') togglePause(); };
@@ -801,7 +830,7 @@ export function createApp() {
   addEventListener('gamepaddisconnected', () => { if (device === 'pad') away(); });
   // Menus always use the bottom button to choose and the right one to go back, whatever the game buttons are.
   function padMenus() {
-    const { fresh, move, any } = input.padPressed(), hit = (i) => i !== null && fresh >> i & 1;
+    const { fresh: down, move: turn, any } = input.padPressed(), fresh = curtain.busy ? 0 : down, move = curtain.busy ? 0 : turn, hit = (i) => i !== null && fresh >> i & 1;
     if (any) using('pad');
     if (app.mode === 'tutorial' && device === 'pad') holdToQuit(input.menuWas >> 1 & 1);
     if (!fresh && !move) return;
@@ -827,7 +856,7 @@ export function createApp() {
     soundEvents(audio, m, app.side, app.chars);
     if (m.tick < COUNTDOWN_TICKS && m.tick % (COUNTDOWN_TICKS / 3) === 1) audio.play('count');
     if (m.tick === COUNTDOWN_TICKS) audio.play('go');
-    if (m.winner !== null) { audio.setSong(null); audio.play(m.winner === app.side ? 'win' : 'lose'); const w = m.winner; if (typeof w === 'number' && !m.blitz) setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 950); return; } // the winner calls out after the jingle
+    if (m.winner !== null) { audio.setSong(null); const fell = m.boards.some((b, i) => view.falls(b, i, m)); if (fell) audio.play('collapse'); setTimeout(() => audio.play('slam'), 560); setTimeout(() => audio.play(m.winner === app.side ? 'win' : 'lose'), 900); const w = m.winner; if (typeof w === 'number' && !m.blitz) setTimeout(() => audio.voice(app.chars[w], { big: true, vol: 0.8 }), 1900); return; } // the winner calls out after the jingle
     if (m.tick <= COUNTDOWN_TICKS) return;
     if (m.blitz?.seconds && m.left <= 600 && m.left % 60 === 0) audio.play('count'); // the last ten seconds
     // The music hurries as your stack climbs, and most of all while it is being forced up.
@@ -841,7 +870,8 @@ export function createApp() {
       const before = m.tick;
       online?.session.step(input.bits());
       if (m.tick === before && m.winner === null) return; // waiting for the other player
-    } else if (app.mode === 'play') m.step(...app.bots.map((b, i) => (b ? b.update(m.boards[i]) : held())));
+    } else if (curtain.busy) return; // nobody plays behind the curtain
+    else if (app.mode === 'play') m.step(...app.bots.map((b, i) => (b ? b.update(m.boards[i]) : held())));
     else if (app.mode === 'tutorial') {
       if (lesson.paused) return; // time stands still while the coach talks
       const at = m.tick; const bits = input.bits(); lesson.tick(readyAt || lesson.step.type === 'watch' ? bits : 0);
@@ -869,10 +899,11 @@ export function createApp() {
       const t = (performance.now() - splash.at) / 1000;
       art.splash(splash, t);
       if (!splash.said && t > 0.6) { splash.said = true; audio.voice(splash.right, { big: current.boss }); }
-      if (t > 4) beginBattle();
+      if (t > 4 && !curtain.busy) swapTo(beginBattle);
     } else if (app.screen === 'powers' || app.screen === 'perkPick') art.wall();
+    else if (app.screen === 'result') stage.podium(app.chars[app.side], wear, award?.won, (now - shownAt) / 1000);
     else if (app.match && ['play', 'pause', 'online', 'over', 'tutorial'].includes(app.mode)) { view.draw(app.match, app); if (lesson) drawCoach(now); }
-    else if (['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu', 'bye', 'options'].includes(app.screen)) { art.title(['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu'].includes(app.screen)); }
+    else if (['title', 'modes', 'quickMenu', 'blitzMenu', 'levelMenu', 'saveMenu'].includes(app.screen)) stage.title(hero, wear);
     else if (app.screen === 'ladder') walk(now);
     else if (app.screen === 'pick') { const { x, y, width: w, height: h } = $('pickStage').getBoundingClientRect(); picker.draw({ x, y, w, h }); if (!$('pickDemo').hidden) picker.demo($('pickDemo')); }
     else art.home(hero);
@@ -881,8 +912,9 @@ export function createApp() {
     if (app.screen === 'result' && award) paintAward(now);
     if (app.screen === 'runEnd') { if ($('runHero').dataset.won && now - cheer > 1500) cheer = now; drawModel(now, 'runHero', hero); }
     if (app.screen === 'ending') paintEnding($('endArt').getContext('2d'), hero, view.calm ? 0 : (now - shownAt) / 1000, wear);
+    curtain.frame(now);
     if (!splash) audio.update();
-    if (overAt && now - overAt > 1500 && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { overAt = 0; result(); }
+    if (overAt && now - overAt > (view.calm ? 1500 : ENDING) && (app.mode === 'play' || (app.mode === 'online' && serverResult))) { if (curtain.calm) { overAt = 0; result(); } else if (!curtain.busy) swapTo(() => { overAt = 0; result(); }); }
   }
 
   toTitle();

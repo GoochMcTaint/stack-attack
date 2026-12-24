@@ -62,7 +62,7 @@ export class Picker {
       for (let k = 0; k < 22; k++) { const a = k * 0.286, far = zoom * (18 + 52 * ease(q * 1.3)) * (k % 2 ? 1 : 0.75), z = zoom * 4 * (1 - q); g.fillStyle = [look.frame[0], '#fff6dc', '#ffe14a'][k % 3]; g.fillRect(snap(cx + Math.cos(a) * far - z / 2), snap(floor - zoom * 30 + Math.sin(a) * far - z / 2), z, z); }
     }
     // Their name lands with a thump.
-    const f = v.calm ? 1 : Math.min(1, Math.max(0, (since - 90) / 170)), big = Math.min(76, box.w * 0.2, box.h * 0.22);
+    const f = v.calm ? 1 : Math.min(1, Math.max(0, (since - 90) / 170)), big = Math.min(box.w * 0.2, box.h * 0.22);
     if (f > 0) { g.globalAlpha = f; g.save(); g.translate(cx, box.y + big * 0.52); g.rotate(-0.05); g.scale(1 + (1 - f) * 1.1, 1 + (1 - f) * 1.1); v.label(name, 0, 0, big * 0.8, look.frame[0], 'center', INK); g.restore(); g.globalAlpha = 1; }
   }
   shade(id, art) {

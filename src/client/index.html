@@ -20,8 +20,10 @@
     </div>
   </div>
   <div id="toast" role="status" hidden></div>
+  <div id="prompts" aria-hidden="true" hidden></div>
+  <canvas id="curtain" aria-hidden="true" hidden></canvas>
   <div id="panel">
-    <section id="title" class="bare">
+    <section id="title" class="bare menu">
       <h1 class="hidden">Stack Attack</h1>
       <button id="start" class="big">Start game</button>
       <button id="learn" class="big">Tutorial</button>
@@ -37,7 +39,7 @@
       <button id="ready">Let’s go</button>
     </section>
 
-    <section id="modes" class="bare tips">
+    <section id="modes" class="bare menu tips">
       <button id="story" class="big" data-tip="Take on the whole cast, one by one. Every character has their own ending.">Story</button>
       <button id="adventure" class="big" data-tip="8 random battles, one life. Pick a new perk after every win.">Adventure</button>
       <button id="blitz" class="big" data-tip="Chase your highest score, against the clock or on 3 lives.">Blitz</button>
@@ -47,7 +49,7 @@
       <p class="tip" role="status"></p>
     </section>
 
-    <section id="blitzMenu" class="bare tips">
+    <section id="blitzMenu" class="bare menu tips">
       <button data-way="3" class="big" data-tip="It speeds up every minute. Overflowing clears your board and costs time.">3 Minutes</button>
       <button data-way="5" class="big" data-tip="The longer round, and it gets a lot faster by the end.">5 Minutes</button>
       <button data-way="survival" class="big" data-tip="No clock. Overflow three times and it is over.">Survival</button>
@@ -55,14 +57,14 @@
       <p class="tip" role="status"></p>
     </section>
 
-    <section id="quickMenu" class="bare tips">
+    <section id="quickMenu" class="bare menu tips">
       <button data-mode="cpu" class="big" data-tip="Choose your rival and the difficulty.">Vs CPU</button>
       <button data-mode="player" class="big" data-tip="Play a friend online, or find a match.">Vs Player</button>
       <button class="big plain" data-back>Back</button>
       <p class="tip" role="status"></p>
     </section>
 
-    <section id="saveMenu" class="bare">
+    <section id="saveMenu" class="bare menu">
       <button id="resumeSave" class="big">Continue</button>
       <button id="newSave" class="big">New game</button>
       <button class="big plain" data-back>Back</button>
@@ -78,7 +80,7 @@
       <p id="powerHow"></p>
     </section>
 
-    <section id="levelMenu" class="bare tips">
+    <section id="levelMenu" class="bare menu tips">
       <button data-start="easy" class="big">Easy</button>
       <button data-start="medium" class="big">Medium</button>
       <button data-start="hard" class="big">Hard</button>
@@ -191,7 +193,7 @@
       <button id="wipeNow">Erase everything</button>
     </section>
 
-    <section id="pause">
+    <section id="pause" class="menu">
       <h2>Paused</h2>
       <button id="resume">Resume</button>
       <button id="pauseOptions" class="sun">Options</button>
@@ -199,14 +201,13 @@
       <button id="quit" class="plain">Quit match</button>
     </section>
 
-    <section id="result">
+    <section id="result" class="menu">
       <h2 id="verdict"></h2>
       <canvas id="starShow" width="150" height="58" role="img"></canvas>
       <p id="detail"></p>
       <dl id="stats"></dl>
       <div id="rankRow" class="rank"><span class="badge"></span><div><b></b><em></em><i><u></u></i><small></small></div></div>
-      <button id="again"></button>
-      <div id="resultEnd" class="row two"><button id="toMenu" class="plain"></button><button id="backMenu" class="plain">Back to menu</button></div>
+      <div id="resultEnd"><button id="again"></button><button id="toMenu"></button><button id="backMenu">Back to menu</button></div>
     </section>
 
     <section id="ending" class="wide">

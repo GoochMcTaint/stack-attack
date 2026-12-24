@@ -4,6 +4,7 @@ import { POWERS, BOMB_FUSE_TICKS } from '../core/config.js';
 
 const LEVEL = { sound: 6.5, music: 1.3, voice: 1.15 }; // overall mix
 const EVEN = { dozer: 0.6, pip: 1.7, zuzu: 1.0, tango: 1.5, boomer: 0.95, prisma: 0.6, snaps: 0.8, jinx: 0.7, mossgrin: 0.7 }; // evens out the voices
+const TRIM = { rotate: 0.7, swap: 0.75, click: 0.6, meet: 1.5, land: 1.9, thud: 1.7, reveal: 1.3, combo: 1.6, chain: 1.3, send: 1.9, warn: 1.5, count: 1.9, launch: 1.9, freeze: 1.8, boom: 1.4, roar: 1.9, lose: 1.2, slam: 1.6 }; // evens out the effects
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const SCALE = [0, 2, 4, 7, 9]; // major pentatonic: any run of pops sounds in tune
 const step = (n) => 12 * Math.floor(n / 5) + SCALE[n % 5];
@@ -119,6 +120,10 @@ export class Audio {
     const d = this.noise.getChannelData(0);
     let s = 12345;
     for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; }
+    // A small wooden room for the layered effects below.
+    const n = Math.floor(c.sampleRate * 0.9), room = c.createBuffer(2, n, c.sampleRate);
+    for (let k = 0; k < 2; k++) { const r = room.getChannelData(k); for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; r[i] = (s / 0x3fffffff - 1) * (1 - i / n) ** 3.6; } }
+    this.room = c.createConvolver(); this.room.buffer = room; const wetRoom = c.createGain(); wetRoom.gain.value = 0.3; this.room.connect(wetRoom).connect(this.sfx);
     this.apply();
   }
 
@@ -145,62 +150,86 @@ export class Audio {
     n.connect(f).connect(g).connect(bus); n.start(t, (this.pos * 0.037) % 0.8); n.stop(t + len + 0.02); this.heard(bus, t + len);
   }
 
+  // ---- layers: a struck body, moving air, wood and mallets, each placed left to right in the room ----
+  out({ at, pan, wet }) { const c = this.ctx, p = c.createStereoPanner(); p.pan.value = pan; p.connect(this.sfx); if (wet) { const w = c.createGain(); w.gain.value = wet; p.connect(w).connect(this.room); } return [Math.max(c.currentTime, this.base ?? c.currentTime) + at, p]; }
+  body(f, to, len, vol, { at = 0, wet = 0.2, pan = 0, type = 'sine' } = {}) {
+    const c = this.ctx, [t, p] = this.out({ at, pan, wet }), o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0002, t + len); o.connect(g).connect(p); o.start(t); o.stop(t + len + 0.03); this.heard(this.sfx, t + len);
+  }
+  air(f, to, len, vol, { at = 0, wet = 0.2, pan = 0, type = 'bandpass', q = 1, rise = 0.004 } = {}) {
+    const c = this.ctx, [t, p] = this.out({ at, pan, wet }), n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = this.noise; n.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.0002, t + len); n.connect(b).connect(g).connect(p); n.start(t, (this.pos * 0.037 + f * 0.0001) % 0.8); n.stop(t + len + 0.03); this.heard(this.sfx, t + len);
+  }
+  wood(f, vol, o = {}) { this.body(f, f * 0.82, 0.09, vol, { wet: 0.15, ...o }); this.body(f * 2.76, f * 2.5, 0.035, vol * 0.4, { wet: 0.1, ...o }); this.air(f * 4, f * 3, 0.02, vol * 0.5, { q: 2, wet: 0, ...o }); }
+  mallet(f, vol, len = 0.45, o = {}) { this.body(f, f, len, vol, { wet: 0.5, ...o }); this.body(f * 3.93, f * 3.9, len * 0.22, vol * 0.35, { wet: 0.3, ...o }); this.wood(f * 0.5, vol * 0.35, o); }
+  get muted() { return !this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline); }
+  // The falling-block curtain: a clatter of blocks landing, then a rush of air as they leave. In seconds.
+  curtain(full, away) {
+    if (this.muted) return;
+    for (let i = 0; i < 9; i++) this.wood(150 + (i * 67) % 130, 0.06 + i * 0.006, { at: full * (0.32 + i * 0.075), pan: ((i * 5) % 9) / 5 - 0.8 });
+    this.body(110, 40, 0.22, 0.16, { at: full * 0.95 }); this.air(1800, 320, 0.42, 0.09, { at: away, rise: 0.12, wet: 0.4 });
+  }
+
   // ---- effects ----
   play(name, a = {}) {
     if (!this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline)) return;
-    const v = a.vol ?? 1;
+    const v = (a.vol ?? 1) * (TRIM[name] ?? 1);
     switch (name) {
-      case 'move': return this.tone(1250, { len: 0.028, vol: 0.07 * v, type: 'triangle' });
-      case 'rotate': this.tone(620, { len: 0.05, to: 930, vol: 0.1 * v, type: 'triangle' }); return;
-      case 'swap': this.tone(420, { len: 0.055, to: 700, vol: 0.15 * v, type: 'triangle' }); return this.hiss({ len: 0.03, vol: 0.09 * v, freq: 5200 });
-      case 'match': return this.tone(hz(84), { len: 0.09, to: hz(91), vol: 0.09 * v });
+      case 'move': return this.wood(620, 0.045 * v);
+      case 'rotate': this.wood(480, 0.05 * v, { pan: -0.15 }); return this.wood(700, 0.05 * v, { at: 0.045, pan: 0.15 });
+      case 'swap': this.air(900, 2600, 0.07, 0.055 * v, { q: 1.6, pan: -0.2 }); return this.wood(410, 0.08 * v, { at: 0.045, pan: 0.2 });
+      case 'match': this.body(100, 48, 0.2, 0.11 * v, { wet: 0.1 }); return this.mallet(hz(72), 0.045 * v, 0.3);
       case 'pop': { // each pop is a step higher; each chain link starts higher again
-        const f = hz(67 + step(Math.min(24, (a.i || 0) + ((a.chain || 1) - 1) * 2)));
-        this.tone(f, { len: 0.1, to: f * 1.5, vol: 0.2 * v, type: 'triangle' });
-        this.tone(f * 2, { len: 0.05, vol: 0.05 * v });
-        return this.hiss({ len: 0.025, vol: 0.12 * v, freq: 2600 });
+        const i = a.i || 0, f = hz(67 + step(Math.min(24, i + ((a.chain || 1) - 1) * 2))), pan = (i % 5 - 2) * 0.22;
+        this.mallet(f, 0.075 * v, 0.34, { pan }); return this.air(5000, 7800, 0.06, 0.035 * v, { type: 'highpass', wet: 0.3, pan });
       }
       case 'tally': return this.tone(hz(88 + Math.min(12, a.i || 0)), { len: 0.035, vol: 0.045 * v, type: 'triangle' });
       case 'bank': [0, 7, 12].forEach((n, i) => this.tone(hz(72 + Math.min(10, a.chain * 2) + n), { at: i * 0.03, len: 0.14, vol: 0.07 * v })); return;
       case 'step': return this.tone(a.i % 2 ? 150 : 175, { len: 0.05, to: 90, vol: 0.13 * v, type: 'triangle' });
-      case 'meet': [72, 79].forEach((n, i) => this.tone(hz(n), { at: i * 0.09, len: 0.16, vol: 0.11 * v })); return;
-      case 'land': return this.tone(190, { len: 0.06, to: 95, vol: 0.2 * v, type: 'triangle' });
-      case 'thud': {
-        const big = Math.min(1, (a.size || 4) / 16);
-        this.tone(130 - big * 40, { len: 0.22 + big * 0.2, to: 38, vol: (0.35 + big * 0.35) * v, type: 'sine' });
-        return this.hiss({ len: 0.12 + big * 0.14, vol: (0.18 + big * 0.2) * v, freq: 340, type: 'lowpass' });
+      case 'meet': [72, 79].forEach((n, i) => this.mallet(hz(n), 0.07 * v, 0.4, { at: i * 0.09 })); return;
+      case 'land': return this.wood(210, 0.07 * v);
+      case 'thud': { // stone: a deep blow, grit, and pieces settling. Bigger is lower and longer.
+        const big = Math.min(16, a.size || 3) / 16; this.body(92 - big * 26, 28, 0.32 + big * 0.35, (0.16 + big * 0.1) * v, { wet: 0.3 }); this.air(720, 90, 0.28 + big * 0.26, (0.16 + big * 0.1) * v, { type: 'lowpass', wet: 0.4 });
+        for (let i = 0; i < 3 + big * 5; i++) this.wood(130 + (i * 71) % 190, 0.045 * v, { at: 0.06 + i * 0.055, pan: ((i * 3) % 5) / 4 - 0.5 }); return;
       }
-      case 'crack': this.hiss({ len: 0.16, vol: 0.28 * v, freq: 1700 }); return this.tone(300, { len: 0.14, to: 120, vol: 0.14 * v, type: 'sawtooth' });
-      case 'reveal': return this.tone(hz(60 + step(Math.min(24, a.i || 0))), { len: 0.05, vol: 0.08 * v });
-      case 'combo': [0, 4, 7].forEach((n, i) => this.tone(hz(76 + n), { at: i * 0.05, len: 0.12, vol: 0.11 * v })); return;
-      case 'chain': { // a fanfare that climbs and lengthens with the chain
-        const root = 67 + Math.min(12, (a.chain - 2) * 2), notes = [0, 4, 7, 12, 16, 19].slice(0, Math.min(6, a.chain + 1));
-        notes.forEach((n, i) => { this.tone(hz(root + n), { at: i * 0.055, len: 0.2, vol: 0.13 * v }); this.tone(hz(root + n + 12), { at: i * 0.055, len: 0.14, vol: 0.05 * v, type: 'triangle' }); });
+      case 'crack': this.air(2400, 700, 0.14, 0.09 * v, { q: 0.8 }); [340, 260, 420].forEach((f, i) => this.wood(f, 0.06 * v, { at: i * 0.035, pan: i * 0.4 - 0.4 })); return;
+      case 'reveal': return this.wood(hz(60 + step(Math.min(24, a.i || 0))), 0.06 * v);
+      case 'combo': this.body(95, 45, 0.24, 0.13 * v); [0, 4, 7].forEach((n, i) => this.mallet(hz(76 + n), 0.055 * v, 0.4, { at: i * 0.05, pan: i * 0.3 - 0.3 })); return;
+      case 'chain': { // a fanfare that climbs and lengthens with the chain, over a harder and harder hit
+        const root = 67 + Math.min(12, (a.chain - 2) * 2), notes = [0, 4, 7, 12, 16, 19].slice(0, Math.min(6, a.chain + 1)), more = Math.min(1, a.chain / 6);
+        this.body(120 + more * 40, 44, 0.26 + more * 0.15, (0.13 + more * 0.07) * v); this.air(3500, 9000, 0.3 + more * 0.3, (0.025 + more * 0.03) * v, { type: 'highpass', wet: 0.7, at: 0.08 });
+        notes.forEach((n, i) => { this.mallet(hz(root + n), 0.07 * v, 0.45, { at: i * 0.055, pan: (i % 2 ? 0.3 : -0.3) * more }); this.tone(hz(root + n), { at: i * 0.055, len: 0.16, vol: 0.035 * v }); });
         return;
       }
-      case 'send': return this.tone(260, { len: 0.3, to: 1040, vol: 0.1 * v, type: 'sawtooth' });
-      case 'warn': [0, 0.12].forEach((at) => this.tone(330, { at, len: 0.09, vol: 0.09 * v })); return;
-      case 'raise': return this.tone(150, { len: 0.09, to: 230, vol: 0.13 * v, type: 'triangle' });
-      case 'count': return this.tone(hz(72), { len: 0.16, vol: 0.18 * v });
-      case 'go': [72, 76, 79, 84].forEach((n) => this.tone(hz(n), { len: 0.4, vol: 0.1 * v })); return;
-      case 'click': return this.tone(700, { len: 0.06, to: 1050, vol: 0.12 * v, type: 'triangle' });
-      case 'win': [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => { this.tone(hz(n), { at: i * 0.11, len: i === 6 ? 0.7 : 0.18, vol: 0.11 * v }); this.tone(hz(n - 12), { at: i * 0.11, len: 0.2, vol: 0.09 * v, type: 'triangle' }); }); return;
-      case 'lose': [67, 66, 65, 64, 60].forEach((n, i) => this.tone(hz(n), { at: i * 0.17, len: i === 4 ? 0.8 : 0.2, vol: 0.16 * v, type: 'triangle', to: i === 4 ? hz(48) : hz(n) })); return;
+      case 'send': this.air(420, 3000, 0.42, 0.11 * v, { q: 1.2, rise: 0.12, wet: 0.4 }); return this.body(180, 620, 0.3, 0.05 * v, { type: 'triangle' });
+      case 'warn': [0, 0.13].forEach((at) => { this.body(311, 300, 0.1, 0.07 * v, { at, type: 'triangle' }); this.wood(155, 0.07 * v, { at }); }); return;
+      case 'raise': this.air(260, 700, 0.12, 0.09 * v, { type: 'lowpass' }); return this.wood(170, 0.07 * v, { at: 0.04 });
+      case 'count': this.wood(240, 0.1 * v); return this.mallet(hz(72), 0.08 * v, 0.3);
+      case 'go': this.body(120, 42, 0.4, 0.16 * v); [72, 76, 79, 84].forEach((n, i) => { this.mallet(hz(n), 0.06 * v, 0.7, { pan: i * 0.4 - 0.6 }); this.tone(hz(n), { len: 0.3, vol: 0.03 * v }); }); return;
+      case 'click': this.wood(330, 0.08 * v); this.mallet(659, 0.035 * v, 0.3, { at: 0.02 }); return this.mallet(988, 0.035 * v, 0.4, { at: 0.08 });
+      case 'win': [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => { const at = 0.02 + i * 0.11; this.mallet(hz(n), 0.08 * v, i === 6 ? 1.1 : 0.35, { at, pan: (i % 3 - 1) * 0.3 }); this.tone(hz(n), { at, len: i === 6 ? 0.6 : 0.14, vol: 0.04 * v }); this.body(hz(n - 24), hz(n - 24), 0.2, 0.08 * v, { at }); }); return;
+      case 'collapse': // the losing stack: one great blow, then blocks tumbling for as long as they fall
+        this.body(130, 24, 1.1, 0.3 * v, { wet: 0.5 }); this.air(3200, 80, 1.3, 0.26 * v, { type: 'lowpass', wet: 0.7 }); this.air(4000, 300, 0.9, 0.06 * v, { at: 0.15, wet: 0.8 });
+        for (let i = 0; i < 22; i++) this.wood(470 - i * 14 + (i * 53) % 90, 0.075 * v * (1 - i / 30), { at: 0.2 + i * 0.075 + ((i * 7) % 5) * 0.012, pan: ((i * 5) % 9) / 4.5 - 0.9 }); return;
+      case 'slam': this.body(170, 32, 0.45, 0.26 * v, { wet: 0.4 }); return this.air(1500, 160, 0.3, 0.2 * v, { type: 'lowpass', wet: 0.5 });
+      case 'lose': [67, 66, 65, 64, 60].forEach((n, i) => { const at = i * 0.17; this.mallet(hz(n), 0.08 * v, i === 4 ? 1.1 : 0.3, { at }); this.tone(hz(n), { at, len: i === 4 ? 0.8 : 0.2, vol: 0.07 * v, type: 'triangle', to: i === 4 ? hz(48) : hz(n) }); }); return;
     }
   }
 
   // ---- power-ups ----
   power(name, vol = 1) {
     if (!this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline)) return;
-    const v = (x) => x * vol;
+    const v = (x) => x * vol * (TRIM[name] ?? 1);
     switch (name) {
-      case 'collect': [72, 79, 84, 88, 91, 96].forEach((n, i) => { this.tone(hz(n), { at: i * 0.05, len: 0.2, vol: v(0.13), type: 'triangle' }); this.tone(hz(n), { at: i * 0.05, len: 0.08, vol: v(0.05) }); }); return this.tone(hz(103), { at: 0.32, len: 0.4, vol: v(0.09), type: 'sine' });
+      case 'collect': this.air(500, 7000, 0.45, v(0.06), { q: 2, rise: 0.3, wet: 0.6 }); this.body(76, 55, 0.45, v(0.12), { at: 0.3 }); [79, 84, 88, 91, 96].forEach((n, i) => this.mallet(hz(n), v(0.06), 0.7, { at: 0.1 + i * 0.055, pan: i * 0.3 - 0.6 })); return;
       case 'full': this.tone(210, { len: 0.12, vol: v(0.08) }); return this.tone(158, { at: 0.12, len: 0.2, vol: v(0.08) });
-      case 'launch': this.tone(240, { len: 0.42, to: 1500, vol: v(0.07), type: 'sawtooth' }); return this.hiss({ len: 0.4, vol: v(0.09), freq: 2400 });
-      case 'freeze': [103, 98, 100, 95, 91].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.4, vol: v(0.06), type: 'sine' })); this.hiss({ len: 0.3, vol: v(0.12), freq: 6500, type: 'highpass' }); return this.tone(1400, { at: 0.02, len: 0.35, to: 500, vol: v(0.05), type: 'triangle' });
+      case 'launch': this.air(380, 4200, 0.45, v(0.13), { q: 1.4, rise: 0.1, wet: 0.5, pan: 0.2 }); return this.body(200, 1100, 0.36, v(0.05), { type: 'sawtooth' });
+      case 'freeze': this.air(2500, 9000, 0.5, v(0.08), { type: 'highpass', wet: 0.8 }); for (let i = 0; i < 9; i++) this.body(2200 + (i * 811) % 2500, 1500, 0.2 + (i % 4) * 0.08, v(0.025), { at: i * 0.035, wet: 0.9, pan: ((i * 4) % 9) / 4.5 - 0.9 }); this.body(190, 60, 0.35, v(0.12), { type: 'triangle' }); return this.air(900, 200, 0.25, v(0.12), { type: 'lowpass', at: 0.02 });
       case 'thaw': this.hiss({ len: 0.12, vol: v(0.12), freq: 4200 }); return this.tone(900, { len: 0.12, to: 1500, vol: v(0.05), type: 'triangle' });
       case 'fuse': this.tone(1700, { len: 0.6, to: 420, vol: v(0.07), type: 'sine' }); for (let i = 0; i < 6; i++) this.tone(980, { at: 0.1 + i * 0.09, len: 0.035, vol: v(0.07) }); return;
-      case 'boom': this.tone(120, { len: 0.65, to: 28, vol: v(0.45), type: 'sine' }); this.hiss({ len: 0.55, vol: v(0.4), freq: 620, type: 'lowpass' }); return this.hiss({ len: 0.12, vol: v(0.2), freq: 2600 });
+      case 'boom': this.body(130, 26, 0.9, v(0.3), { wet: 0.5 }); this.air(2600, 90, 0.8, v(0.28), { type: 'lowpass', wet: 0.6 }); this.air(3500, 1200, 0.1, v(0.12)); for (let i = 0; i < 6; i++) this.wood(260 - i * 20, v(0.06), { at: 0.12 + i * 0.07, pan: i % 2 ? 0.6 : -0.6 }); return;
       case 'scramble': for (let i = 0; i < 10; i++) this.tone(hz(64 + [0, 7, 3, 10, 5, 12, 2, 9, 6, 14][i]), { at: i * 0.065, len: 0.08, to: hz(70 + [7, 0, 10, 3, 12, 5, 9, 2, 14, 6][i]), vol: v(0.08) }); return;
       case 'vine': // creaking growth with rustling leaves
         for (let i = 0; i < 4; i++) { this.tone(120 + i * 38, { at: i * 0.1, len: 0.14, to: 175 + i * 52, vol: v(0.1), type: 'sawtooth' }); this.hiss({ at: 0.05 + i * 0.1, len: 0.09, vol: v(0.16), freq: 3200 + i * 700 }); }
@@ -223,7 +252,7 @@ export class Audio {
   // ---- character abilities, as they land ----
   ability(name, vol = 1) {
     if (!this.ctx || !this.volume.sound || (this.ctx.state !== 'running' && !this.offline)) return;
-    const v = (x) => x * vol;
+    const v = (x) => x * vol * (TRIM[name] ?? 1);
     switch (name) {
       case 'nap': [79, 76, 72, 69, 64, 60].forEach((n, i) => this.tone(hz(n), { at: i * 0.13, len: 0.4, vol: v(0.1), type: 'sine' })); return this.tone(180, { at: 0.75, len: 0.8, to: 90, vol: v(0.16), type: 'triangle' });
       case 'wake': return [72, 79, 84].forEach((n, i) => this.tone(hz(n), { at: i * 0.05, len: 0.12, vol: v(0.1), type: 'triangle' }));
@@ -236,7 +265,7 @@ export class Audio {
       case 'chameleon': [84, 80, 88, 78, 90, 82].forEach((n, i) => this.tone(hz(n), { at: i * 0.055, len: 0.16, to: hz(n + (i % 2 ? 7 : -7)), vol: v(0.08), type: 'sine' })); return;
       case 'shift': return this.tone(hz(76 + Math.floor(Math.random() * 5) * 2), { len: 0.09, to: hz(88), vol: v(0.08), type: 'triangle' });
       case 'roll': for (let i = 0; i < 5; i++) { this.hiss({ at: i * 0.14, len: 0.2, vol: v(0.35), freq: 340 + (i % 2) * 380, type: 'lowpass' }); this.tone(110 + (i % 2) * 60, { at: i * 0.14, len: 0.14, to: 170 - (i % 2) * 70, vol: v(0.2), type: 'triangle' }); } return;
-      case 'roar': this.tone(130, { len: 0.9, to: 46, vol: v(0.3), type: 'sawtooth' }); this.tone(96, { len: 0.9, to: 38, vol: v(0.3), type: 'square' }); return this.hiss({ len: 0.8, vol: v(0.5), freq: 480, q: 0.6 });
+      case 'roar': for (const [f, pan] of [[108, -0.35], [161, 0.35], [74, 0]]) this.body(f * 1.5, f * 0.7, 1.1, v(0.075), { type: 'sawtooth', wet: 0.6, pan }); this.air(700, 260, 1.1, v(0.24), { q: 0.9, rise: 0.12, wet: 0.7 }); this.air(1900, 700, 0.8, v(0.09), { q: 2, at: 0.05, rise: 0.1, wet: 0.6 }); return this.body(60, 30, 1, v(0.16), { at: 0.02 });
     }
   }
 

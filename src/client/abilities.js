@@ -168,7 +168,7 @@ export function meter(v, b, id, x, y, w, h, named) {
     box(X, iy, W * f, ih, white ? '#ffffff' : lite); box(X, iy + ih * 0.68, W * f, ih * 0.32, white ? '#fff6dc' : dark); box(X, iy, W * f, Math.max(1, ih * 0.16), glint || white ? '#ffffff' : '#ffffff90'); if (glint) box(X, iy, W * f, ih, '#ffffff70');
   }
   if (fired && !v.calm) { const q = 1 - fired / 60, d = q * h * 1.6; g.globalAlpha = 1 - q; g.strokeStyle = '#ffffff'; g.lineWidth = u * 1.5; g.strokeRect(x - d, y - d, w + d * 2, h + d * 2); g.globalAlpha = 1; }
-  if (named) v.label(look.name, x + w / 2, y + h / 2 + 0.5, fired && !v.calm ? 20 : 15, fired ? '#ffe14a' : hot && blink ? '#ffe14a' : '#fff6dc', 'center', INK);
+  if (named) v.label(look.name, x + w / 2, y + h / 2 + 0.5, (fired && !v.calm ? 19 : 14) * v.k, fired ? '#ffe14a' : hot && blink ? '#ffe14a' : '#fff6dc', 'center', INK);
 }
 const INK = '#1e1728';
 // Sparks from a match on their way to the bar.
