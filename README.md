@@ -154,6 +154,10 @@ the one before it. A perk is a sentence and the numbers it changes in `MODS` (`s
 reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
 player only and are never used online.
 
+## Scenes and play mats
+
+Each character's Story opens with a scene, has another halfway and a third before Mossgrin; each plays once per run and can be skipped. Rivals talk on the road and after a battle. All the words are in `src/themes/jungle/story.js`, what stands on the stage is in `props.js`, and the mat under each character's tiles is in `mats.js`. `src/client/cutscene.js` and `src/client/mat.js` draw them.
+
 ## Two players on one screen
 
 **Versus, Vs. Local Player**: any two of a controller, another controller and the keyboard, or both halves of the keyboard.

@@ -1,4 +1,5 @@
 import * as C from '../core/config.js';
+import { paintMat } from './mat.js';
 import { SWAP, FALL, CLEAR, IDLE } from '../core/board.js';
 import { who } from '../shared/roster.js';
 import { isShout } from './audio.js';
@@ -100,7 +101,7 @@ export class Renderer {
     const g = c.getContext('2d');
     g.scale(dpr, dpr);
     paintBackdrop(g, W, H, who(this.stage.home).theme);
-    // Each well takes its owner's colors, with their home dimly visible inside.
+    // Each board lies on its owner's play mat.
     const s = this.s, k = this.k, P = pixelSize(W, H), floor = Math.round((this.wells[0].y + s * this.rows + this.F - 26 * k) / P) * P;
     g.fillStyle = '#120a1e59'; g.fillRect(0, floor - P * 8, W, H); g.fillStyle = who(this.stage.home).theme.ground; g.fillRect(0, floor, W, H - floor); g.fillStyle = '#120a1e88'; g.fillRect(0, floor, W, H - floor); // flagstones to stand on
     for (let y = floor, n = 0; y < H; y += P * 10, n++) for (let x = -(n % 2) * P * 14; x < W; x += P * 28) { g.fillStyle = '#ffffff22'; g.fillRect(x, y, P * 27, P); g.fillStyle = '#00000038'; g.fillRect(x, y + P * 9, P * 28, P); g.fillRect(x + P * 27, y, P, P * 10); }
@@ -108,9 +109,7 @@ export class Renderer {
       const { theme: t } = who(this.stage.chars[slot]), bw = s * COLS, bh = s * this.rows;
       carve(g, w.x, w.y, bw, bh, t.frame, t.well[0], s / 16);
       g.save(); g.beginPath(); g.rect(w.x, w.y, bw, bh); g.clip(); g.translate(w.x, w.y);
-      paintBackdrop(g, bw, bh, t, { leaves: false, P: pixelSize(W, H) });
-      g.fillStyle = t.well[0]; g.globalAlpha = 0.74; g.fillRect(0, 0, bw, bh);
-      g.fillStyle = t.well[1]; g.globalAlpha = 0.4; for (let k = 0; k < COLS; k += 2) g.fillRect(k * s, 0, s, bh);
+      g.imageSmoothingEnabled = false; const mat = paintMat(this.stage.chars[slot], Math.ceil(this.rows * 16)); g.drawImage(mat, 0, 0, bw, mat.height * s / 16);
       g.restore();
     });
     return c;

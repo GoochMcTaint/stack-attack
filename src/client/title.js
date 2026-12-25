@@ -57,7 +57,7 @@ export class MenuArt {
   }
 
   // Walking to the next rival. t: seconds since setting off. Returns { steps, met }.
-  journey({ hero, rival, boss, wear = [] }, t) {
+  journey({ hero, rival, boss, wear = [], banter = null }, t) {
     const v = this.view, { g, W, H, dpr } = v, look = who(rival).theme, wide = W > H, low = H < 480;
     const y = Math.round(H * (low ? 0.8 : wide ? 0.72 : 0.62)), key = `${rival}|${W}x${H}`;
     if (this.path?.key !== key) this.path = { key, ...paintPath(W, H, look, y) };
@@ -86,7 +86,20 @@ export class MenuArt {
     if (met && since < 1.1 && !v.calm) v.label('!', stop, y - tall - zoom * 5, zoom * 11, '#ffe788');
     for (const l of layers) if (l.front) strip(l);
     g.restore();
+    // They have words, first one and then the other.
+    if (met && banter) banter.forEach((say, i) => { if (v.calm || since > 0.9 + i * 1.5) this.bubble(say, i ? stop : rx, i ? -1 : 1, y - tall * 0.62, tall * 0.55, v.calm ? 1 : Math.min(1, (since - 0.9 - i * 1.5) * 8)); });
     return { steps, met };
+  }
+
+  // A speech bubble beside whoever stands at x, on their outer side, pointing at their mouth at y.
+  bubble(say, x, side, y, off, pop) {
+    const v = this.view, { g, W } = v, K = v.k, size = 21 * K, u = Math.max(2, Math.round(3 * K)), near = x + side * (off + 10 * K), room = Math.min(250 * K, (side > 0 ? W - near : near) - 44 * K); g.font = `${textSize(size, v.dpr)}px ${FONT}`;
+    const rows = ['']; for (const w of say.split(' ')) { const next = `${rows.at(-1)} ${w}`.trim(); if (rows.at(-1) && g.measureText(next).width > room) rows.push(w); else rows[rows.length - 1] = next; }
+    const w = Math.max(...rows.map((r) => g.measureText(r).width)) + 28 * K, h = rows.length * size * 1.2 + 16 * K, left = side > 0 ? near : near - w, top = y - h * 0.6;
+    g.save(); g.globalAlpha = pop; g.translate(side * (1 - pop) * -10 * K, 0);
+    box(g, left - u, top - u, w + u * 2, h + u * 2, 0, '#1e1728'); box(g, left, top, w, h, 0, '#fffaf0');
+    for (let n = 0; n < 4; n++) { const t = (4 - n) * u, X = side > 0 ? near - (n + 1) * u : near + n * u; box(g, X - (side > 0 ? u : 0), y - t - u, u * 2, t * 2 + u * 2, 0, '#1e1728'); } for (let n = 0; n < 4; n++) { const t = (4 - n) * u; box(g, side > 0 ? near - (n + 1) * u : near + n * u - (n ? 0 : u), y - t, n ? u : u * 2, t * 2, 0, '#fffaf0'); }
+    rows.forEach((r, i) => v.label(r, left + w / 2, top + 8 * K + size * 0.6 + i * size * 1.2, size, '#241627', 'center', null)); g.restore();
   }
 
   // Before a battle. t: seconds since it opened.
