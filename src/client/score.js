@@ -104,7 +104,7 @@ export class ScoreBars {
 
       // sparks: out to the nearest side, up along the frame, into the number
       const tx = x + w - (small ? 24 : 40), ty = mid;
-      const mine = i === info.side, faint = mine ? 1 : 0.65, big = Math.max(small ? 15 : 18, s * 0.75) * (mine ? 1 : 0.85);
+      const mine = v.own(i), faint = v.own(i) ? 1 : 0.65, big = Math.max(small ? 15 : 18, s * 0.75) * (mine ? 1 : 0.85);
       const path = (k, p) => {
         const f = p * p * (3 - 2 * p), x0 = well.x + (k.x + 0.5) * s, y0 = v.middle(i, k.y);
         const side = slot ? well.x - 4 - k.bend * 6 : well.x + bw + 4 + k.bend * 6; // the edge between the boards

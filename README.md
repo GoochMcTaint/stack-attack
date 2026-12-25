@@ -1,4 +1,4 @@
-# Stack Attack
+# Stack Clash
 
 Two-board puzzle battle for Windows and Linux. The engine is headless: pure JavaScript, no display,
 deterministic at 60 ticks per second. The game window, CPU, terminal runner and match server all use it.
@@ -17,7 +17,9 @@ Needs Node.js 20 or newer.
 ## Automatic builds
 
 Every push to `main` runs the tests and builds the Steam Deck / Linux and Windows versions (`.github/workflows/build.yml`).
-Each new version number in `package.json` becomes a release with `Stack-Attack.AppImage` and `Stack-Attack-Setup.exe`.
+Each new version number in `package.json` becomes a release with `Stack-Clash.AppImage` and `Stack-Clash-Setup.exe`.
+`Stack-Attack.AppImage` is the same file under the game's old name, for copies installed before 0.20 that still look for it.
+The repository, the save folder and other internal ids also keep the old name, so nobody loses their saves.
 
 ## Steam Deck
 
@@ -152,16 +154,33 @@ the one before it. A perk is a sentence and the numbers it changes in `MODS` (`s
 reads from `board.mods`. To add one, write its line there and draw its icon in `src/client/icons.js`. Perks apply to the
 player only and are never used online.
 
+## Two players on one screen
+
+**Versus, Vs. Local Player**: any two of a controller, another controller and the keyboard, or both halves of the keyboard.
+`Input.sit()` in `src/client/input.js` gives each player their own buttons. It counts for nothing but the score between you.
+
 ## Online play
 
-One computer runs the match server; everyone connects to it from **Vs Player**.
+**Versus, Vs. Online Player** is built around lobbies. A lobby is public (listed) or private (by code), shows both players,
+their characters and the score between them, and starts a match when both are ready. They stay together for the next one.
+Quick match pairs players by rating instead.
 
-- In the desktop game, choose **Host on this computer**. The screen shows the address others enter. The firewall
-  must allow port 8080, and players outside your network need that port forwarded or a hosted server.
-- Or run it alone: `npm run server`, then open http://localhost:8080 in two browser windows.
-- To set a permanent address, put it in `src/client/settings.js`.
+The screens use one of two clients with the same methods and callbacks:
 
-On the claude.ai page there is no server: `src/net/room.js` links players who both have the page open.
+- `src/net/client.js` talks to the match server. One computer runs it and everyone connects to it: choose **Host on this
+  computer** in the desktop game (the firewall must allow port 8080, and players outside your network need that port
+  forwarded), or `npm run server` and open http://localhost:8080 in two browser windows. A permanent address goes in
+  `src/client/settings.js`.
+- `src/net/room.js` links two players directly, with no server. It is what the claude.ai page uses.
+
+### For a Steam release
+
+Steam's lobbies replace the server: `RoomClient` runs over anything that provides the small link described at the top of
+`src/net/room.js`. For Steam that means `peers` and `presence` from lobby member data (with `g`, the button presses, sent
+as network messages instead because it changes 60 times a second), `directory` from Steam's lobby list, and `invite` from
+its overlay. Expose it as `desktop.room` in `desktop/preload.cjs` and the lobby screens use it by themselves.
+`test/room.test.js` has a stand-in that works that way. It needs a Steam app id, so it is not written yet. The
+Steam version should also leave out `desktop/update.cjs`.
 
 ### Hosted server
 
@@ -175,7 +194,7 @@ Run the same two commands to update; ratings are kept in `/var/lib/stack-attack`
 `src/client/settings.js` before building the desktop game so players never type an address. Logs:
 `journalctl -u stack-attack`. Update the server and the game together whenever `PROTOCOL` changes.
 
-Lobby matches are friendly. CPUs never appear in lobbies or quick match. Quick match pairs players by rating, starting at 75 points either way and widening the
+Lobby matches are friendly and unrated. CPUs never appear in lobbies or quick match. Quick match pairs players by rating, starting at 75 points either way and widening the
 longer you wait. Only button presses cross the network: both players and the server run the same match, and the
 server decides the winner. Raise `PROTOCOL` in `src/net/protocol.js` whenever game rules change.
 

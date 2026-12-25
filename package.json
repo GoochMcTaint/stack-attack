@@ -1,8 +1,8 @@
 {
   "name": "stack-attack",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Puzzle battle game with a headless, deterministic engine. Windows and Linux.",
-  "author": "Stack Attack",
+  "author": "Stack Clash",
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
@@ -21,7 +21,7 @@
   },
   "build": {
     "appId": "game.stackattack.desktop",
-    "productName": "Stack Attack",
+    "productName": "Stack Clash",
     "publish": null,
     "files": [
       "desktop/**",
@@ -46,7 +46,7 @@
       ],
       "category": "Game",
       "syncDesktopName": true,
-      "artifactName": "Stack-Attack-${version}.${ext}"
+      "artifactName": "Stack-Clash-${version}.${ext}"
     },
     "electronLanguages": [
       "en-US"

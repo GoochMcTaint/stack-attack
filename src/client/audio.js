@@ -376,9 +376,9 @@ export const isShout = (e) => e.type === 'clear' && (e.size >= 5 || e.chain > 1)
 export const isBig = (e) => e.size >= 7 || e.chain >= 4;
 
 // Turns one tick of engine events into sound. The rival is quieter.
-export function soundEvents(audio, match, side, chars) {
+export function soundEvents(audio, match, side, chars, both = false) { // both: two players share this screen
   match.boards.forEach((b, i) => {
-    const mine = i === side, vol = mine ? 1 : 0.32;
+    const mine = both || i === side, vol = mine ? 1 : 0.32;
     let landed = false;
     if (b.events.some((e) => e.type === 'free')) audio.power('free', vol);
     if (b.boomAt === b.tick) audio.power('boom', mine ? 1 : 0.5);
@@ -401,7 +401,7 @@ export function soundEvents(audio, match, side, chars) {
       else if (e.type === 'overflow') { if (mine) { audio.power('boom'); audio.play('lose'); } }
       else if (e.type === 'perk') audio.play('bank', { chain: 4 });
       else if (e.type === 'shoved') audio.power('shove', mine ? 1 : 0.45);
-      else if (e.type === 'push' && !mine) audio.play('warn');
+      else if (e.type === 'push' && (both || !mine)) audio.play('warn');
       else if (e.type === 'chip') { if (mine) audio.play('crack', { vol: 0.8 }); }
       else if (e.type === 'stuck') { if (mine) audio.power('stuck'); }
       else if (e.type === 'launch') audio.power('launch', mine ? 1 : 0.8);

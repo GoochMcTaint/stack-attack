@@ -55,6 +55,9 @@ export class Renderer {
   reset() { this.guide = null; this.score.reset(); this.cam = [0, 0]; this.tall = [0, 0]; this.fresh = true; this.fx = [[], []]; this.orbs = []; this.shake = [0, 0]; this.landed = new WeakMap(); this.age = 0; this.shout = [0, 0]; this.flights = []; this.banner = [null, null]; this.bombs = [null, null]; this.slotPop = [0, 0]; this.tug = [0, 0]; this.tugY = [0, 0]; this.vineAge = new Map(); this.trail = [[], []]; this.gale = [0, 0]; this.fired = [0, 0]; this.lit = [0, 0]; this.shifted = [-99, -99]; this.boards = []; this.gains = [[], []]; this.filled = [0, 0]; this.jolt = [0, 0]; this.meters = [null, null]; this.pose = [0, 1].map(() => ({ hit: 0, toss: 0 })); this.ended = 0; }
 
   // Screen height of the middle of row y (which may be fractional) on board i.
+  // Is this board played by someone at this screen? Two people sharing it both get their own hints.
+  own(i) { return i === this.side || this.both; }
+  keyFor(i, what) { return this.both ? this.both[i][what] : what === 'POWER' ? this.powerKey : this.specialKey; }
   middle(i, y) { return this.wells[i ^ this.side].y + (this.rows - 0.5 - y + this.cam[i]) * this.s; }
 
   // The view rests at the bottom and slides up just enough to keep air above the stack. Your own selector
@@ -65,7 +68,7 @@ export class Renderer {
       for (let y = Math.min(ROWS, b.grid.length) - 1; y >= 0 && !top; y--) if (b.grid[y].some((k) => k && k.s !== FALL)) top = y + 1;
       this.tall[i] = Math.min(1, (top + rise) / ROWS);
       let want = top + rise + 3.6 - this.rows;
-      if (i === this.side) want = Math.min(want, b.cursor.y + rise - 1.2);
+      if (this.own(i)) want = Math.min(want, b.cursor.y + rise - 1.2);
       want = Math.max(0, Math.min(ROWS - this.rows, want));
       const d = want - this.cam[i]; this.cam[i] = this.fresh || Math.abs(d) < 0.01 ? want : this.cam[i] + d * (this.calm ? 1 : 0.11);
     });
@@ -142,7 +145,7 @@ export class Renderer {
         if (e.type === 'launch' || e.type === 'bomb' || e.type === 'ball' || e.type === 'tricked') this.flights = this.flights.filter((q) => q.board !== i || !q.kept); // used before it even reached the slot
         if (e.type === 'launch') { this.flights.push({ board: i, kind: e.kind, attack: true, t: 0, life: C.POWER_FLIGHT_TICKS }); this.shout[i] = 40; }
         if (e.type === 'hit') { this.banner[i] = { kind: e.kind, t: 0, life: 62 }; this.shake[i] = this.calm ? 0 : 16; }
-        if (e.type === 'ready') { this.jolt[i] = 14; this.lit[i] = 50; if (i === this.side) this.banner[i] = { ability: e.name, text: 'Special ready!', good: true, t: 0, life: 64 }; }
+        if (e.type === 'ready') { this.jolt[i] = 14; this.lit[i] = 50; if (this.own(i)) this.banner[i] = { ability: e.name, text: 'Special ready!', good: true, t: 0, life: 64 }; }
         if (e.type === 'ability') {
           const self = e.name === 'forget', other = 1 - i; this.fired[i] = 60; this.shout[i] = 70;
           if (self) { this.banner[i] = { ability: 'forget', t: 0, life: 80 }; this.banner[other] = { ability: 'forget', text: `Next power-up x${C.FORGET_USES}!`, t: 0, life: 90 }; if (!this.calm) this.shake = [20, 26]; }
@@ -204,7 +207,7 @@ export class Renderer {
   }
 
   draw(match, info) {
-    const g = this.g; this.side = info.side;
+    const g = this.g; this.side = info.side; this.both = info.both || null;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.scene, 0, 0);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -261,8 +264,8 @@ export class Renderer {
       qx += q.w * u + 9 * k;
     }
 
-    if (b.ready && match.winner === null) this.primed(b, i, w, bw, bh, i === info.side);
-    if (b.held !== null && match.winner === null && info.mode !== 'tutorial') this.armed(b, i, w, bw, bh, i === info.side);
+    if (b.ready && match.winner === null) this.primed(b, i, w, bw, bh, this.own(i));
+    if (b.held !== null && match.winner === null && info.mode !== 'tutorial') this.armed(b, i, w, bw, bh, this.own(i));
     g.save();
     if (b.surge > 0 && !this.calm && match.winner === null) g.translate(Math.sin(this.age * 1.7) * s * 0.07, Math.cos(this.age * 2.3) * s * 0.09); // rumble
     if (this.shake[i] > 0) g.translate(0, Math.sin(this.shake[i] * 1.9) * Math.min(5, this.shake[i] * 0.35));
@@ -417,7 +420,7 @@ export class Renderer {
     g.fillStyle = hot && this.age % 20 < 10 ? '#ffffff' : hot ? '#ff4a2e' : tall > 0.6 ? '#ffc93d' : '#7ddb55'; g.fillRect(gx + 1, w.y + (bh - 2) * (1 - tall) + 1, 3, (bh - 2) * tall);
 
     for (const f of this.fx[i]) if (f.kind === 'word') { // slams in, hangs, floats off
-      const q = this.calm ? 1 : Math.min(1, f.t / 9), pop = this.calm ? 1 : q < 1 ? 2.4 - 1.4 * (1 - (1 - q) ** 3) : 1 + Math.max(0, 14 - f.t) * 0.012, size = s * f.big * (i === info.side ? 1 : 0.8);
+      const q = this.calm ? 1 : Math.min(1, f.t / 9), pop = this.calm ? 1 : q < 1 ? 2.4 - 1.4 * (1 - (1 - q) ** 3) : 1 + Math.max(0, 14 - f.t) * 0.012, size = s * f.big * (this.own(i) ? 1 : 0.8);
       g.font = `${textSize(size, this.dpr)}px ${FONT}`; const half = Math.min(bw / 2, g.measureText(f.text).width / 2);
       g.save(); g.globalAlpha = Math.min(1, q * 2, (f.life - f.t) / 14); g.translate(Math.max(w.x + half, Math.min(w.x + bw - half, px(f.x + 0.5))), Math.max(w.y + size, py(f.y + b.rowsRisen - f.born - 0.5) - (this.calm ? 0 : f.t * s * 0.012))); g.rotate(-0.07); g.scale(pop, pop);
       this.label(f.text, 0, size * 0.09, size, f.deep, 'center', f.deep); this.label(f.text, 0, 0, size, f.color, 'center', f.deep); g.restore();
@@ -448,7 +451,7 @@ export class Renderer {
   // Where a player's held power-up is shown: beside the top of their board.
   slotAt(slot) { const k = this.k, z = 60 * k; return { x: this.wings[slot].x, y: this.wells[slot].y + z / 2 + 2 * k, z }; }
   slot(b, i, info) {
-    const g = this.g, side = i ^ info.side, { x, y, z } = this.slotAt(side), pop = this.slotPop[i], mine = i === info.side;
+    const g = this.g, side = i ^ info.side, { x, y, z } = this.slotAt(side), pop = this.slotPop[i], mine = this.own(i), key = this.keyFor(i, 'POWER');
     const arriving = this.flights.some((f) => f.board === i && f.kept), has = b.held !== null && !arriving, look = has && POWER_LOOK[b.held], u = Math.max(2, Math.round(z / 16));
     const plate = (d, c) => { g.fillStyle = c; g.fillRect(x - z / 2 - d, y - z / 2 - d + u, z + d * 2, z + d * 2 - u * 2); g.fillRect(x - z / 2 - d + u, y - z / 2 - d, z + d * 2 - u * 2, z + d * 2); };
     if (!has) { // an empty socket
@@ -463,7 +466,7 @@ export class Renderer {
     g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(this.icon(b.held), x - q / 2, y - q / 2, q, q); g.restore();
     if (pop && !this.calm) { g.globalAlpha = pop / 14; const d = (14 - pop) * z * 0.05; g.strokeStyle = '#ffffff'; g.lineWidth = u * 1.5; g.strokeRect(x - z / 2 - d, y - z / 2 - d, z + d * 2, z + d * 2); g.globalAlpha = 1; }
     this.label(look.name, x, y + z / 2 + 17 * this.k, 17 * this.k, look.color);
-    if (mine && this.powerKey && info.mode !== 'tutorial') this.key(this.powerKey, x + (side ? -1 : 1) * z * 0.46, y - z * 0.42);
+    if (mine && key && info.mode !== 'tutorial') this.key(key, x + (side ? -1 : 1) * z * 0.46, y - z * 0.42);
     onSlot(this, b, i, x, y, z);
   }
   // A small picture of the button or key.
@@ -495,8 +498,8 @@ export class Renderer {
     for (let n = 0; n < 12; n++) { const a = n * Math.PI / 6 + (this.calm ? 0 : this.age * 0.012); g.save(); g.translate(x, cy); g.rotate(a); g.globalAlpha = n % 2 ? 0.5 : 0.28; g.fillStyle = n % 2 ? lite : '#fff6dc'; for (let q = 0; q < 6; q++) g.fillRect((13 + q * 4) * z, -(1.5 + q * 0.55) * z, 4 * z + 0.5, (3 + q * 1.1) * z); g.restore(); }
     g.globalAlpha = 1;
   }
-  call(b, x, y, wide, id, mine) {
-    const g = this.g, k = this.k, look = ABILITIES[b.ability], [lite] = who(id).theme.frame, on = this.calm || this.age % 30 < 18, bob = this.calm ? 0 : Math.round(Math.sin(this.age * 0.16) * 3) * k, name = mine && this.specialKey, h = (name ? 64 : 26) * k, W = Math.min(wide, 124 * k), Y = y - h - bob, u = Math.max(2, Math.round(3 * k));
+  call(b, x, y, wide, id, mine, i) {
+    const g = this.g, k = this.k, look = ABILITIES[b.ability], [lite] = who(id).theme.frame, on = this.calm || this.age % 30 < 18, bob = this.calm ? 0 : Math.round(Math.sin(this.age * 0.16) * 3) * k, name = mine && this.keyFor(i, 'SPECIAL'), h = (name ? 64 : 26) * k, W = Math.min(wide, 124 * k), Y = y - h - bob, u = Math.max(2, Math.round(3 * k));
     g.fillStyle = '#1e1728'; g.fillRect(x - W / 2 - u, Y - u, W + u * 2, h + u * 2); g.fillRect(x - u * 3, Y + h + u, u * 6, u); g.fillRect(x - u * 2, Y + h + u * 2, u * 4, u);
     g.fillStyle = on ? lite : '#fff6dc'; g.fillRect(x - W / 2, Y, W, h); g.fillRect(x - u * 2, Y + h, u * 4, u); g.fillStyle = look.deep; g.fillRect(x - W / 2 + u, Y + u, W - u * 2, h - u * 2);
     g.font = `${textSize(20 * k, this.dpr)}px ${FONT}`; const size = Math.min(20 * k, 20 * k * (W - u * 6) / g.measureText(look.name).width);
@@ -713,7 +716,7 @@ export class Renderer {
     actor(g, id, wing.x + inward * (swing * 9 - reel * 6) * z, foot, { mood: look, wear: this.stage.wear[slot], z, flip: !!slot, lean, hop, snap, breath: !calm && !lost && Math.sin(t * (b.danger ? 9 : 2.6) + i * 2) > 0.2 ? 1 : 0, flash: !calm && hit > 33 ? 0.85 : 0 });
     let size = 17 * k; g.font = `${textSize(size, this.dpr)}px ${FONT}`; size = Math.max(9 * k, Math.min(size, size * wing.w * 0.94 / g.measureText(info.names[i]).width)); this.label(info.names[i], wing.x, foot + 17 * k, size, who(id).theme.frame[0]);
     if (b.ability) { meter(this, b, id, w.x - this.F, w.y + bh + this.F + 6 * k, bw + this.F * 2, 20 * k, true); gain(this, b, i, w); }
-    if (primed && shout <= 40) this.call(b, wing.x, foot - z * 60 - 8 * k, wing.w * 0.94, id, i === info.side);
+    if (primed && shout <= 40) this.call(b, wing.x, foot - z * 60 - 8 * k, wing.w * 0.94, id, this.own(i), i);
     if (shout > 40 && !over) {
       const text = who(id).shout, h = Math.min(24 * k, wing.w * 0.15);
       g.save(); g.globalAlpha = Math.min(1, shout / 10); g.translate(wing.x, foot - z * 60 - h - hop * z); g.rotate(slot ? 0.07 : -0.07);

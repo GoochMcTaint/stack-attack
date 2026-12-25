@@ -8,7 +8,7 @@ import update from '../desktop/update.cjs';
 
 const body = Buffer.alloc(300000, 'new version'), sha = createHash('sha256').update(body).digest('hex');
 const github = (over = {}, file = body) => async (url) => {
-  if (url.endsWith('/latest')) return Response.json({ tag_name: 'v1.10.0', assets: [{ name: 'Stack-Attack.AppImage', url: 'https://api.github.com/asset', size: body.length, digest: `sha256:${sha}` }], ...over });
+  if (url.endsWith('/latest')) return Response.json({ tag_name: 'v1.10.0', assets: [{ name: 'Stack-Clash.AppImage', url: 'https://api.github.com/asset', size: body.length, digest: `sha256:${sha}` }], ...over });
   return new Response(file);
 };
 const good = github(), down = async () => new Response('', { status: 503 });

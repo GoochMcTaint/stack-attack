@@ -53,7 +53,7 @@ const play = (port, name, level, act, extra = {}) => new Promise((done) => {
 
 test('quick match: two clients stay in sync and get rated by the server', { timeout: 90000 }, async () => {
   const s = await startServer({ port: 0, tickMs: 20, limit: { players: 9, perAddress: 9, messagesPerSecond: 1e6 } });
-  const [a, b] = await Promise.all([play(s.port, 'Ann', 'hard', (c) => c.queue('jinx')), play(s.port, 'Robert', 'easy', (c) => c.queue('pip'))]);
+  const [a, b] = await Promise.all([play(s.port, 'Ann', 'hard', (c) => c.queue({ char: 'jinx' })), play(s.port, 'Robert', 'easy', (c) => c.queue({ char: 'pip' }))]);
   s.close();
   assert.equal(a.reason, 'topout');
   assert.equal(a.winner, b.winner);
@@ -63,21 +63,36 @@ test('quick match: two clients stay in sync and get rated by the server', { time
   assert.equal(a.info.chars[a.side], 'jinx'); assert.equal(a.info.chars[b.side], 'pip');
 });
 
-test('lobby: one player opens, the other sees it and joins; friendly, not rated', { timeout: 90000 }, async () => {
+test('lobby: open, join, both ready, play, and play again with the score kept', { timeout: 90000 }, async () => {
   const s = await startServer({ port: 0, tickMs: 20, limit: { players: 9, perAddress: 9, messagesPerSecond: 1e6 } });
-  const host = play(s.port, 'Hostess', 'hard', (c) => c.openLobby('boomer', ['plaintee']));
-  let joined = false;
-  const guest = play(s.port, 'Guest', 'easy', (c) => c.browse(), { lobbies: (c, list) => {
-    if (joined || !list.length) return;
-    joined = true;
-    assert.equal(list[0].name, 'Hostess'); assert.equal(list[0].char, 'boomer'); assert.match(list[0].code, /^[A-Z]{4}$/);
-    c.join(list[0].code.toLowerCase(), 'zuzu');
-  } });
-  const [a, b] = await Promise.all([host, guest]);
-  assert.equal(s.hub.lobbies.size, 0);
-  s.close();
-  assert.deepEqual(b.info.chars, ['boomer', 'zuzu']); assert.deepEqual(b.info.wear, [['plaintee'], []]);
-  assert.equal(a.winner, b.winner); assert.equal(a.rated, false); assert.equal(a.change, 0);
+  const seen = { Host: [], Guest: [] }; let games = 0, joined = false;
+  const run = (name, level, look, act) => new Promise((done) => {
+    const bot = new Bot(level, name.length), ends = [];
+    const c = new OnlineClient(`ws://localhost:${s.port}`, { name, on: {
+      welcome: () => act(c), error: assert.fail,
+      lobbies: (list) => { if (name === 'Host' || joined || !list.length) return; joined = true; assert.deepEqual(list[0], { code: list[0].code, name: 'Host', rating: 1200, char: 'boomer', wear: ['plaintee'], pic: 'pic-bomb', rank: 512 }); c.join(list[0].code.toLowerCase(), { char: 'pip' }); },
+      room: (r) => { seen[name].push(r); if (r.players[1] && ends.length < 2 && !r.players[r.side].ready && !c.busy) { if (name === 'Guest' && r.players[1].char === 'pip') return c.update({ char: 'zuzu' }); c.ready(true); } if (ends.length === 2) { c.close(); done({ ends, last: r }); } },
+      start: (session, info) => { games++; c.busy = true; c.info = info; c.loop = setInterval(() => { for (let i = 0; i < 40; i++) session.step(bot.update(session.match.boards[session.side])); }, 1); },
+      end: (m) => { clearInterval(c.loop); c.busy = false; ends.push({ ...m, info: c.info }); },
+    } });
+  });
+  const [a, b] = await Promise.all([run('Host', 'hard', null, (c) => c.openLobby({ char: 'boomer', wear: ['plaintee'], pic: 'pic-bomb', rank: 512 })), run('Guest', 'easy', null, (c) => c.browse())]);
+  await new Promise((r) => setTimeout(r, 100)); assert.equal(s.hub.lobbies.size, 0); s.close();
+  assert.equal(games, 4); assert.deepEqual(b.ends[0].info.chars, ['boomer', 'zuzu']); assert.deepEqual(b.ends[0].info.wear, [['plaintee'], []]);
+  assert.deepEqual(a.ends.map((e) => e.winner), b.ends.map((e) => e.winner)); assert.ok(a.ends.every((e) => !e.rated && e.change === 0));
+  assert.deepEqual(a.last.score, [0, 1].map((i) => a.ends.filter((e) => e.winner === i).length)); assert.equal(seen.Host[0].players[1], null); assert.equal(seen.Guest[0].side, 1);
+});
+
+test('hub: a private lobby is not listed, a full one turns people away, and whoever stays keeps it', () => {
+  const hub = new Hub(), last = {}, join = (id) => { const c = hub.connect((m) => { (last[id] ||= {})[m.t] = m; }, () => {}); c.message({ t: 'hello', v: PROTOCOL, name: id }); c.message({ t: 'browse' }); return c; };
+  const [a, b, c] = ['a', 'b', 'c'].map(join), look = { char: 'pip' };
+  a.message({ t: 'open', open: false, look }); const { code } = last.a.room.room; assert.equal(last.b.lobbies.list.length, 0);
+  a.message({ t: 'ready', on: true }); assert.equal(last.a.room.room.players[0].ready, false, 'nobody to play yet');
+  b.message({ t: 'join', code, look }); assert.equal(last.a.room.room.players[1].name, 'b'); c.message({ t: 'join', code, look }); assert.match(last.c.error.text, /full/);
+  b.message({ t: 'ready', on: true }); b.message({ t: 'look', look: { char: 'zuzu' } }); assert.equal(last.a.room.room.players[1].ready, false, 'changing character takes back ready');
+  a.message({ t: 'leave' }); assert.deepEqual([last.b.room.room.side, last.b.room.room.players[1], last.b.room.room.code], [0, null, code]);
+  c.message({ t: 'join', code, look }); b.message({ t: 'ready', on: true }); c.message({ t: 'ready', on: true }); assert.ok(last.b.start && last.c.start);
+  c.message({ t: 'leave' }); assert.equal(last.b.end.winner, 0); assert.equal(last.b.room.room.players[1], null);
 });
 
 test('hub: rejects unknown characters, dead lobbies, old versions; clears a lobby when its host leaves', () => {
@@ -87,10 +102,10 @@ test('hub: rejects unknown characters, dead lobbies, old versions; clears a lobb
   assert.equal(log.at(-1)[1], 'closed');
   const a = join('a'), b = join('b');
   a.message({ t: 'hello', v: PROTOCOL }); b.message({ t: 'hello', v: PROTOCOL });
-  a.message({ t: 'open', char: 'nobody' }); assert.match(log.at(-1)[2], /character/);
-  a.message({ t: 'open', char: 'pip' }); assert.equal(hub.lobbies.size, 1);
+  a.message({ t: 'open', look: { char: 'nobody' } }); assert.match(log.at(-1)[2], /character/);
+  a.message({ t: 'open', look: { char: 'pip' } }); assert.equal(hub.lobbies.size, 1);
   a.closed(); assert.equal(hub.lobbies.size, 0);
-  b.message({ t: 'join', code: 'ZZZZ', char: 'pip' }); assert.match(log.at(-1)[2], /no longer open/);
+  b.message({ t: 'join', code: 'ZZZZ', look: { char: 'pip' } }); assert.match(log.at(-1)[2], /no longer open/);
 });
 
 test('server: drops floods and too many connections from one address', { timeout: 20000 }, async () => {

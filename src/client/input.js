@@ -29,6 +29,13 @@ export function upgradePad(p) {
   return { ...p, SPECIAL: [3, 5, 4, 6, 1, 2, 0].find((n) => !Object.values(p).includes(n)) ?? null };
 }
 
+// Two people on one keyboard: each gets a half. Someone sharing the screen with a controller keeps the whole keyboard.
+export const HALVES = {
+  left: { LEFT: ['KeyA'], RIGHT: ['KeyD'], UP: ['KeyW'], DOWN: ['KeyS'], SWAP: ['KeyF'], ROTATE: ['KeyG'], RAISE: ['KeyH'], POWER: ['KeyR'], SPECIAL: ['KeyT'] },
+  right: { LEFT: ['ArrowLeft'], RIGHT: ['ArrowRight'], UP: ['ArrowUp'], DOWN: ['ArrowDown'], SWAP: ['Comma'], ROTATE: ['Period'], RAISE: ['Slash'], POWER: ['KeyL'], SPECIAL: ['Semicolon'] },
+};
+const toMap = (keys) => new Map(Object.entries(keys).flatMap(([a, codes]) => (BTN[a] ? codes.filter(Boolean).map((c) => [c, BTN[a]]) : [])));
+
 // Controllers. Numbers are positions in the browsers' standard layout, so the same button sits under the same
 // thumb on every brand: 0 is the bottom face button (A on Xbox, Cross on PlayStation). The left stick always moves.
 export const DEFAULT_PAD = { LEFT: 14, RIGHT: 15, UP: 12, DOWN: 13, SWAP: 0, ROTATE: 2, RAISE: 7, POWER: 1, SPECIAL: 3, PAUSE: 9 };
@@ -42,6 +49,18 @@ export const padFamily = (id = '') => (/054c|playstation|dual ?shock|dual ?sense
 export const padName = (i, family = 'xbox') => (i === null || i === undefined ? 'None' : PAD_NAMES[family][i] || `Button ${i + 1}`);
 export const goodPad = (p) => !!p && Object.keys(DEFAULT_PAD).every((a) => p[a] === null || (Number.isInteger(p[a]) && p[a] >= 0 && p[a] < 24));
 
+function readOne(pad) {
+  let mask = 0; const [x = 0, y = 0] = pad.axes;
+  // Triggers are analog and rest a little above zero on worn pads, so they need a real pull.
+  pad.buttons.forEach((b, i) => { if (i < 24 && (i === 6 || i === 7 ? b.value > 0.35 : b.pressed || b.value > 0.5)) mask |= 1 << i; });
+  return { mask, x, y };
+}
+// The stick as one direction at a time. It lets go later than it takes hold, so a resting thumb does not stutter.
+function tilt(x, y, was) {
+  const across = Math.abs(x) > Math.abs(y), far = Math.max(Math.abs(x), Math.abs(y)), dir = across ? (x < 0 ? BTN.LEFT : BTN.RIGHT) : (y < 0 ? BTN.UP : BTN.DOWN);
+  return far > 0.55 || (far > 0.35 && was === dir) ? dir : 0;
+}
+
 // Collects buttons from any number of sources into one bitmask per tick.
 export class Input {
   constructor() {
@@ -53,14 +72,15 @@ export class Input {
     this.family = 'xbox'; // which names to show for the buttons
     this.connected = false;
     this.padAt = this.keyAt = -Infinity; // when a controller and the keyboard were last used
+    this.seats = null; // two players on this screen: see sit()
     this.stick = 0; this.padHeld = 0; this.menuWas = 0; this.dirWas = 0; this.repeatAt = 0;
     addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return; // typing, or moving a slider
       this.keyAt = performance.now();
-      const bit = this.map.get(e.code);
+      const seat = this.seats?.find((s) => s.map?.has(e.code)), bit = this.seats ? seat?.map.get(e.code) : this.map.get(e.code);
       if (!bit || !this.enabled() || ((e.ctrlKey || e.metaKey || e.altKey) && !/^(Control|Alt)/.test(e.code))) return;
       e.preventDefault();
-      if (!e.repeat) this.press('key:' + e.code, bit);
+      if (!e.repeat) this.press('key:' + e.code, bit, seat);
     });
     addEventListener('keyup', (e) => this.release('key:' + e.code));
     // Mouse: left swaps, right rotates. The pointer's position is never used. Browsers also send mouse events
@@ -68,15 +88,14 @@ export class Input {
     const MOUSE = { 0: BTN.SWAP, 2: BTN.ROTATE };
     let touch = false;
     addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true);
-    addEventListener('mousedown', (e) => { if (!touch && !this.fakeMouse() && MOUSE[e.button] && this.enabled() && e.target?.id === 'view') this.press('mouse' + e.button, MOUSE[e.button]); });
+    addEventListener('mousedown', (e) => { if (!touch && (this.seats ? this.seats.some((s) => s.kind === 'keys') : !this.fakeMouse()) && MOUSE[e.button] && this.enabled() && e.target?.id === 'view') this.press('mouse' + e.button, MOUSE[e.button], this.seats?.find((s) => s.kind === 'keys')); });
     addEventListener('mouseup', (e) => this.release('mouse' + e.button));
     addEventListener('contextmenu', (e) => { if (this.enabled() || e.target?.id === 'view') e.preventDefault(); });
     addEventListener('blur', () => this.clear());
   }
   setKeys(keys) {
     this.keys = keys;
-    this.map = new Map();
-    for (const [action, codes] of Object.entries(keys)) for (const c of codes) if (c && BTN[action]) this.map.set(c, BTN[action]);
+    this.map = toMap(keys);
   }
   // Give a key to an action. Whoever had it gets this action's old key, so nothing is left unbound.
   bind(action, slot, code) {
@@ -92,11 +111,38 @@ export class Input {
   }
   is(action, code) { return this.keys[action].includes(code); }
 
-  press(source, bit) { this.held.set(source, bit); this.latch |= bit; }
-  release(source) { this.held.delete(source); }
+  press(source, bit, to = this) { to.held.set(source, bit); to.latch |= bit; }
+  release(source) { this.held.delete(source); for (const s of this.seats || []) s.held.delete(source); }
+
+  // Two players on this screen, or null for one. who: for each player 'keys', 'left' or 'right' (halves of the keyboard),
+  // or the number of a controller.
+  sit(who) {
+    this.seats = who && who.map((w) => ({ held: new Map(), latch: 0, stick: 0, wait: 0, ...(typeof w === 'number' ? { kind: 'pad', pad: w } : { kind: w, keys: HALVES[w] || this.keys, map: toMap(HALVES[w] || this.keys) }) }));
+    this.clear();
+  }
+  // What a button is called for one of the two players.
+  seatKey(i, action) { const s = this.seats[i]; return s.kind === 'pad' ? padName(this.pad[action], padFamily(this.gamepad(s.pad)?.id)) : keyName(s.keys[action].find(Boolean)); }
+  gamepad(n) { try { return [...navigator.getGamepads?.() || []].find((p) => p && p.connected !== false && p.index === n); } catch { return null; } }
+  seatPad(s) {
+    const p = this.gamepad(s.pad); if (!p) return 0;
+    const { mask, x, y } = readOne(p); s.stick = tilt(x, y, s.stick); let b = s.stick;
+    for (const a in this.pad) if (BTN[a] && this.pad[a] !== null && mask >> this.pad[a] & 1) b |= BTN[a];
+    return b;
+  }
+  seatBits(i) {
+    const s = this.seats[i], now = s.kind === 'pad' ? this.seatPad(s) : 0; s.wait &= now;
+    let b = s.latch | (now & ~s.wait); s.latch = 0; for (const v of s.held.values()) b |= v; return b;
+  }
+  // Buttons just pressed, for each controller on its own: [[controller, buttons]]. For the page where players join.
+  padsPressed() {
+    let list = []; try { list = [...navigator.getGamepads?.() || []]; } catch { /* as above */ }
+    this.eachWas ||= new Map(); const out = [];
+    for (const p of list) { if (!p || p.connected === false) continue; const { mask } = readOne(p), fresh = mask & ~(this.eachWas.get(p.index) ?? mask); this.eachWas.set(p.index, mask); if (fresh) out.push([p.index, fresh]); }
+    return out;
+  }
   // Also ignores controller buttons that are down right now until they are let go, so a press that
   // closed a menu does not carry over into the game.
-  clear() { this.held.clear(); this.latch = 0; this.padHeld = this.padBits(); }
+  clear() { this.held.clear(); this.latch = 0; this.padHeld = this.padBits(); for (const s of this.seats || []) { s.held.clear(); s.latch = 0; s.wait = s.kind === 'pad' ? this.seatPad(s) : 0; } }
 
   // Everything held on any controller: a bit per button, plus the left stick as directions.
   readPad() {
@@ -105,18 +151,12 @@ export class Input {
     this.connected = false;
     for (const pad of list) {
       if (!pad || pad.connected === false) continue;
-      let m = 0;
-      // Triggers are analog and rest a little above zero on worn pads, so they need a real pull.
-      pad.buttons.forEach((b, i) => { if (i < 24 && (i === 6 || i === 7 ? b.value > 0.35 : b.pressed || b.value > 0.5)) m |= 1 << i; });
-      const [ax = 0, ay = 0] = pad.axes;
+      const { mask: m, x: ax, y: ay } = readOne(pad);
       if (Math.hypot(ax, ay) > Math.hypot(x, y)) { x = ax; y = ay; }
       if (!this.connected || m || Math.hypot(ax, ay) > 0.6) this.family = padFamily(pad.id);
       this.connected = true; mask |= m;
     }
-    // One direction at a time, and it lets go later than it takes hold, so a resting thumb does not stutter.
-    const across = Math.abs(x) > Math.abs(y), far = Math.max(Math.abs(x), Math.abs(y));
-    const dir = across ? (x < 0 ? BTN.LEFT : BTN.RIGHT) : (y < 0 ? BTN.UP : BTN.DOWN);
-    this.stick = far > 0.55 || (far > 0.35 && this.stick === dir) ? dir : 0;
+    this.stick = tilt(x, y, this.stick);
     if (mask || this.stick) this.padAt = performance.now();
     return { mask, stick: this.stick };
   }

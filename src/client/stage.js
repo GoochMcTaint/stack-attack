@@ -100,10 +100,10 @@ export class Stage {
   }
   // Letters drop in one by one, then a glint runs across them now and then.
   logo(l, x, y, t, z) {
-    this.letters ||= ['STACK', 'ATTACK'].map((w, r) => [...w].map((ch, n) => letterTile(ch, PALETTE[[0, 2, 3, 1, 0, 2, 1, 3, 2, 0, 1][n + r * 5]])));
+    this.letters ||= ['STACK', 'CLASH'].map((w, r) => [...w].map((ch, n) => letterTile(ch, PALETTE[[0, 2, 3, 1, 0, 1, 0, 2, 3, 2][n + r * 5]])));
     let n = 0; const calm = this.view.calm;
     this.letters.forEach((row, r) => row.forEach((c, i) => {
-      const f = calm ? 1 : spring((t - 0.05 * n) / 0.45), hop = !calm && Math.sin(t * 2 - n * 0.5) > 0.93 ? -z : 0, X = x + (i * 21 + (r ? 0 : 6)) * z, Y = Math.round(y + r * 23 * z - (1 - f) * 90 * z + hop); n++;
+      const f = calm ? 1 : spring((t - 0.05 * n) / 0.45), hop = !calm && Math.sin(t * 2 - n * 0.5) > 0.93 ? -z : 0, X = x + i * 21 * z, Y = Math.round(y + r * 23 * z - (1 - f) * 90 * z + hop); n++;
       if (f <= 0 && t < 0.05 * n) return;
       l.drawImage(c, X, Y, 20 * z, 21 * z); const shine = (t * 70 * z) % (520 * z) - (i * 21 + r * 12) * z; if (!calm && shine > 0 && shine < 16 * z) { l.globalAlpha = 0.6; l.fillStyle = '#ffffff'; l.fillRect(Math.round(X + shine), Y + z, 3 * z, 18 * z); l.globalAlpha = 1; }
     }));

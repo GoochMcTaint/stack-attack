@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stack Attack match server installer for Debian 12+ or Ubuntu 24.04+.
+# Stack Clash match server installer for Debian 12+ or Ubuntu 24.04+.
 # Run as root. Safe to run again: it updates the server and keeps everyone's ratings.
 set -euo pipefail
 PORT=8080
@@ -32,7 +32,7 @@ chmod -R a+rX "$DIR"
 
 cat > /etc/systemd/system/stack-attack.service <<UNIT
 [Unit]
-Description=Stack Attack match server
+Description=Stack Clash match server
 After=network-online.target
 Wants=network-online.target
 

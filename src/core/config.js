@@ -17,7 +17,7 @@ export const GARBAGE_FALL_TICKS = 2; // per row
 //   popping one by one.  hover: blocks above hang in the air before dropping.
 //   stonePop: the same gap for stone turning into blocks (stoneMax caps the total).
 // 'classic' follows the rhythm of the SNES game and leaves time to build chains by hand.
-// 'quick' is the original Stack Attack rule: everything vanishes in 0.083 s.
+// 'quick' is the original Stack Clash rule: everything vanishes in 0.083 s.
 export const TIMINGS = {
   classic: { flash: 28, face: 9, pop: 7, hover: 9, stonePop: 4, stoneMax: 96 },
   quick: { flash: 5, face: 0, pop: 0, hover: 0, stonePop: 0, stoneMax: 0 },

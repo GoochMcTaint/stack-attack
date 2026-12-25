@@ -54,7 +54,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
       - run: |
-          mv files/*.AppImage Stack-Attack.AppImage; mv files/*.exe Stack-Attack-Setup.exe
+          mv files/*.AppImage Stack-Clash.AppImage; mv files/*.exe Stack-Clash-Setup.exe
+          cp Stack-Clash.AppImage Stack-Attack.AppImage # copies from before the new name look for this one
           tag="v$(jq -r .version package.json)"
-          if gh release view "$tag" > /dev/null 2>&1; then gh release upload "$tag" Stack-Attack.AppImage Stack-Attack-Setup.exe --clobber
-          else gh release create "$tag" Stack-Attack.AppImage Stack-Attack-Setup.exe --target "$GITHUB_SHA" --title "Stack Attack ${tag#v}" --notes "$(git log -1 --format=%B)"; fi
+          if gh release view "$tag" > /dev/null 2>&1; then gh release upload "$tag" Stack-Clash.AppImage Stack-Clash-Setup.exe Stack-Attack.AppImage --clobber
+          else gh release create "$tag" Stack-Clash.AppImage Stack-Clash-Setup.exe Stack-Attack.AppImage --target "$GITHUB_SHA" --title "Stack Clash ${tag#v}" --notes "$(git log -1 --format=%B)"; fi

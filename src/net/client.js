@@ -2,7 +2,7 @@ import { LockstepSession } from './lockstep.js';
 import { PROTOCOL } from './protocol.js';
 
 // One player's link to the match server. Works in the browser, Electron and Node 22+.
-// on: { welcome, lobbies(list), lobby(code), status(text), error(text), start(session, info), end(result), closed }
+// on: { welcome, lobbies(list), room(state, or null once it is closed), status(text), error(text), start(session, info), end(result), closed }
 export class OnlineClient {
   constructor(url, { name, token, on, open = (u) => new WebSocket(u) }) {
     this.on = on;
@@ -16,9 +16,12 @@ export class OnlineClient {
 
   send(msg) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); }
   browse() { this.send({ t: 'browse' }); }
-  openLobby(char, wear, pic) { this.send({ t: 'open', char, wear, pic }); }
-  join(code, char, wear) { this.send({ t: 'join', code, char, wear }); }
-  queue(char, wear) { this.send({ t: 'queue', char, wear }); }
+  // look: { char, wear, pic, rank }
+  openLobby(look, open = true) { this.send({ t: 'open', open, look }); }
+  join(code, look) { this.send({ t: 'join', code, look }); }
+  update(look) { this.send({ t: 'look', look }); }
+  ready(on) { this.send({ t: 'ready', on }); }
+  queue(look) { this.send({ t: 'queue', look }); }
   leave() { this.send({ t: 'leave' }); }
   close() { this.on = {}; this.ws.close(); }
 
@@ -26,7 +29,7 @@ export class OnlineClient {
     switch (m.t) {
       case 'welcome': this.rating = m.rating; this.on.welcome?.(m); break;
       case 'lobbies': this.on.lobbies?.(m.list); break;
-      case 'lobby': this.on.lobby?.(m.code); break;
+      case 'room': this.on.room?.(m.room); break;
       case 'error': this.on.error?.(m.text); break;
       case 'searching': this.on.status?.(`Looking for a player rated near ${m.rating} (within ${m.range})`); break;
       case 'start':

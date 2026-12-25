@@ -7,7 +7,7 @@ globalThis.addEventListener ??= () => {};
 globalThis.HTMLInputElement ??= class {};
 let pads = [];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
-const { upgradeKeys, upgradePad, DEFAULT_KEYS, Input, DEFAULT_PAD, padName, padFamily, goodPad } = await import('../src/client/input.js');
+const { HALVES, upgradeKeys, upgradePad, DEFAULT_KEYS, Input, DEFAULT_PAD, padName, padFamily, goodPad } = await import('../src/client/input.js');
 const pad = (down = [], axes = [0, 0], id = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)') => ({ id, axes, connected: true, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })) });
 
 test('default layout: A swaps, X rotates, B uses the power, Y the special, right trigger raises', () => {
@@ -65,4 +65,13 @@ test('controls saved before specials had a button keep working and get a free on
   const { SPECIAL: a, ...pad } = DEFAULT_PAD, { SPECIAL: b, ...keys } = structuredClone(DEFAULT_KEYS);
   assert.equal(upgradePad(pad).SPECIAL, 3); assert.ok(goodPad(upgradePad(pad))); assert.equal(upgradePad({ ...pad, SWAP: 3 }).SPECIAL, 5);
   assert.deepEqual(upgradeKeys(keys).SPECIAL, b); keys.SWAP = ['KeyQ', 'KeyJ']; assert.deepEqual(upgradeKeys(keys).SPECIAL, ['KeyC', 'KeyF']);
+});
+
+test('two players on one screen never move each other', () => {
+  const i = new Input(), two = (a, b) => { pads = [{ ...pad(a), index: 0 }, { ...pad(b), index: 1 }]; };
+  two([], []); i.sit([1, 0]); two([0], [14]); assert.deepEqual([i.seatBits(0), i.seatBits(1)], [BTN.LEFT, BTN.SWAP]);
+  two([0], []); i.clear(); assert.equal(i.seatBits(1), 0, 'a button held since before the match waits to be let go'); two([], []); i.seatBits(1); two([0], []); assert.equal(i.seatBits(1), BTN.SWAP);
+  assert.equal(new Set(Object.values(HALVES).flatMap((h) => Object.values(h).flat())).size, 18, 'the halves of the keyboard share no key');
+  i.sit(['left', 'right']); i.press('key:KeyF', BTN.SWAP, i.seats[0]); assert.deepEqual([i.seatBits(0), i.seatBits(1)], [BTN.SWAP, 0]); i.release('key:KeyF'); assert.equal(i.seatBits(0), 0);
+  assert.equal(i.seatKey(0, 'SPECIAL'), 'T'); i.sit(['keys', 0]); assert.equal(i.seatKey(0, 'SPECIAL'), 'Q'); assert.equal(i.seatKey(1, 'SPECIAL'), 'Y'); i.sit(null); pads = [];
 });

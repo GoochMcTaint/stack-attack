@@ -58,5 +58,5 @@ export function startServer({ port = 8080, ratingsFile = null, tickMs = 500, lim
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const s = await startServer({ port: +(process.env.PORT || 8080), ratingsFile: process.env.RATINGS || 'ratings.json' });
-  console.log(`Stack Attack server: http://localhost:${s.port}`);
+  console.log(`Stack Clash server: http://localhost:${s.port}`);
 }
