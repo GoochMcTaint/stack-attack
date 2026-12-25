@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAYABLE, BOSS } from '../src/shared/roster.js';
-import { OPENINGS, HALFWAY, FACEOFF, BANTER, LAST_WORDS } from '../src/themes/jungle/story.js';
+import { OPENINGS, HALFWAY, FACEOFF, LAST_WORDS } from '../src/themes/jungle/story.js';
 import { PROPS } from '../src/themes/jungle/props.js';
 import { MATS } from '../src/themes/jungle/mats.js';
 
@@ -17,7 +17,6 @@ test('everyone has an opening, a halfway scene, a face-off and a play mat', () =
   }
 });
 
-test('every pair has something to say, and it fits its bubble', () => {
-  for (const rival of PLAYABLE.map((c) => c.id)) for (const hero of ids) if (rival !== hero) { const b = BANTER[rival]?.[hero]; assert.equal(b?.length, 2, `${rival} meets ${hero}`); for (const say of b) assert.ok(say.length <= 80, say); }
+test('everyone has parting words', () => {
   for (const id of ids) assert.equal(LAST_WORDS[id].length, 2);
 });

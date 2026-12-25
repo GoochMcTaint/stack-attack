@@ -156,7 +156,7 @@ player only and are never used online.
 
 ## Scenes and play mats
 
-Each character's Story opens with a scene, has another halfway and a third before Mossgrin; each plays once per run and can be skipped. Rivals talk on the road and after a battle. All the words are in `src/themes/jungle/story.js`, what stands on the stage is in `props.js`, and the mat under each character's tiles is in `mats.js`. `src/client/cutscene.js` and `src/client/mat.js` draw them.
+Each character's Story opens with a scene, has another halfway and a third before Mossgrin; each plays once per run and can be skipped. Rivals have a parting word after a battle. All the words are in `src/themes/jungle/story.js`, what stands on the stage is in `props.js`, and the mat under each character's tiles is in `mats.js`. `src/client/cutscene.js` and `src/client/mat.js` draw them.
 
 ## Two players on one screen
 

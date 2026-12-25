@@ -1,3 +1,4 @@
+import { lettered } from '../src/client/nameplate.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { THEMES, ACTIVE } from '../src/themes/index.js';
@@ -10,7 +11,8 @@ test('every theme is complete, so changing ACTIVE is all it takes to switch', ()
     const art = ART[name]; assert.equal(t.PLAYABLE.length, 8, name);
     for (const c of [...t.PLAYABLE, t.BOSS]) {
       assert.ok(!ids.has(c.id), `${c.id} is used twice`); ids.add(c.id);
-      for (const k of ['name', 'animal', 'shout', 'bio', 'line']) assert.ok(c[k], `${c.id} needs ${k}`);
+      for (const k of ['name', 'animal', 'shout']) assert.ok(c[k], `${c.id} needs ${k}`);
+      assert.equal(typeof art.NAMES[c.id]?.fill, 'function', `${c.id} has no lettering`); assert.ok(lettered(c.name, c.animal), `${c.name} or ${c.animal} uses a letter nameplate.js does not have`);
       assert.equal(typeof art.DRAW[c.id], 'function', `${c.id} has no sprite`);
       assert.equal(typeof art.SCENES[c.theme.kind], 'function', `${c.id} has no scene`);
       assert.ok(art.LIMBS[c.id]?.feet, `${c.id} cannot stand on the path`);

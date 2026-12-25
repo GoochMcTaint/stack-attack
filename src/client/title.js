@@ -6,6 +6,7 @@ import { paintBackdrop, paintPath, wallTile, titleLook, pixelSize } from './back
 import { FONT, textSize } from './render.js';
 import { PALETTE } from './blocks.js';
 import { box } from './sprites.js';
+import { drawPlate } from './nameplate.js';
 
 const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 // The logo's letters, 10 x 11, and the 20 x 21 tile they sit on.
@@ -57,7 +58,7 @@ export class MenuArt {
   }
 
   // Walking to the next rival. t: seconds since setting off. Returns { steps, met }.
-  journey({ hero, rival, boss, wear = [], banter = null }, t) {
+  journey({ hero, rival, boss, wear = [] }, t) {
     const v = this.view, { g, W, H, dpr } = v, look = who(rival).theme, wide = W > H, low = H < 480;
     const y = Math.round(H * (low ? 0.8 : wide ? 0.72 : 0.62)), key = `${rival}|${W}x${H}`;
     if (this.path?.key !== key) this.path = { key, ...paintPath(W, H, look, y) };
@@ -86,28 +87,15 @@ export class MenuArt {
     if (met && since < 1.1 && !v.calm) v.label('!', stop, y - tall - zoom * 5, zoom * 11, '#ffe788');
     for (const l of layers) if (l.front) strip(l);
     g.restore();
-    // They have words, first one and then the other.
-    if (met && banter) banter.forEach((say, i) => { if (v.calm || since > 0.9 + i * 1.5) this.bubble(say, i ? stop : rx, i ? -1 : 1, y - tall * 0.62, tall * 0.55, v.calm ? 1 : Math.min(1, (since - 0.9 - i * 1.5) * 8)); });
     return { steps, met };
   }
 
-  // A speech bubble beside whoever stands at x, on their outer side, pointing at their mouth at y.
-  bubble(say, x, side, y, off, pop) {
-    const v = this.view, { g, W } = v, K = v.k, size = 21 * K, u = Math.max(2, Math.round(3 * K)), near = x + side * (off + 10 * K), room = Math.min(250 * K, (side > 0 ? W - near : near) - 44 * K); g.font = `${textSize(size, v.dpr)}px ${FONT}`;
-    const rows = ['']; for (const w of say.split(' ')) { const next = `${rows.at(-1)} ${w}`.trim(); if (rows.at(-1) && g.measureText(next).width > room) rows.push(w); else rows[rows.length - 1] = next; }
-    const w = Math.max(...rows.map((r) => g.measureText(r).width)) + 28 * K, h = rows.length * size * 1.2 + 16 * K, left = side > 0 ? near : near - w, top = y - h * 0.6;
-    g.save(); g.globalAlpha = pop; g.translate(side * (1 - pop) * -10 * K, 0);
-    box(g, left - u, top - u, w + u * 2, h + u * 2, 0, '#1e1728'); box(g, left, top, w, h, 0, '#fffaf0');
-    for (let n = 0; n < 4; n++) { const t = (4 - n) * u, X = side > 0 ? near - (n + 1) * u : near + n * u; box(g, X - (side > 0 ? u : 0), y - t - u, u * 2, t * 2 + u * 2, 0, '#1e1728'); } for (let n = 0; n < 4; n++) { const t = (4 - n) * u; box(g, side > 0 ? near - (n + 1) * u : near + n * u - (n ? 0 : u), y - t, n ? u : u * 2, t * 2, 0, '#fffaf0'); }
-    rows.forEach((r, i) => v.label(r, left + w / 2, top + 8 * K + size * 0.6 + i * size * 1.2, size, '#241627', 'center', null)); g.restore();
-  }
-
   // Before a battle. t: seconds since it opened.
-  splash({ left, right, names, heading, line, wear = [], tricks = [] }, t) {
+  splash({ left, right, names, heading, wear = [], tricks = [] }, t) {
     const v = this.view, { g, W, H } = v, K = v.k, k = v.calm ? 1 : ease(t * 2.4), tall = W < H;
     const half = (flip) => { g.beginPath(); if (tall) { g.moveTo(0, flip ? H : 0); g.lineTo(W, flip ? H : 0); g.lineTo(W, H * 0.44); g.lineTo(0, H * 0.56); } else { g.moveTo(flip ? W : 0, 0); g.lineTo(flip ? W : 0, H); g.lineTo(W * 0.44, H); g.lineTo(W * 0.56, 0); } g.closePath(); };
     // On a phone the rival is above; on a wide screen, to the right.
-    const sides = tall ? [[right, names[1], false, W * 0.6, H * 0.45, -1], [left, names[0], true, W * 0.38, H * 0.93, 1]] : [[left, names[0], false, W * 0.25, H * 0.86, 1], [right, names[1], true, W * 0.75, H * 0.86, -1]];
+    const sides = tall ? [[right, names?.[1], false, W * 0.6, H * 0.45, -1], [left, names?.[0], true, W * 0.38, H * 0.93, 1]] : [[left, names?.[0], false, W * 0.25, H * 0.86, 1], [right, names?.[1], true, W * 0.75, H * 0.86, -1]];
     if (this.halves?.size > 6) this.halves.clear(); // before either half is looked up
     for (const [id, , flip] of sides) {
       this.backdrop(id, who(id).theme);
@@ -121,17 +109,11 @@ export class MenuArt {
       drawCharacter(g, id, 'normal', x + slide, y, z, { dpr: v.dpr, flip: face < 0, wear: face > 0 ? wear : [] }); g.restore();
     }
     g.strokeStyle = '#fff6dc'; g.lineWidth = 8 * K; g.beginPath(); if (tall) { g.moveTo(-9, H * 0.56); g.lineTo(W + 9, H * 0.44); } else { g.moveTo(W * 0.44, H + 9); g.lineTo(W * 0.56, -9); } g.stroke();
-    for (const [, name, , x, y, face] of sides) v.label(name, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 40 : H * 0.4) : H * 0.93 - (tricks.length ? 6 * K : 0), (tall ? 34 : 46) * K, '#fff6dc', tall ? (face > 0 ? 'right' : 'left') : 'center');
-    for (const [, , , x, , face] of sides) { const trick = tricks[face > 0 ? 0 : 1]; if (trick) v.label(trick, tall ? (face > 0 ? W - 18 : 18) : x, tall ? (face > 0 ? H - 12 : H * 0.4 + 28) : H * 0.93 + 25 * K, (tall ? 17 : 19) * K, '#ffe14a', tall ? (face > 0 ? 'right' : 'left') : 'center'); }
+    // Their names, and up top which player it is when two people are playing.
+    const foot = (face) => (tall ? (face > 0 ? H - 34 : H * 0.42) : H * 0.94 - (tricks.length ? 14 * K : 0));
+    for (const [id, name, , x, , face] of sides) { const X = tall ? W / 2 : x; drawPlate(g, id, X - (1 - k) * face * W * 0.6, foot(face), tall ? W * 0.8 : W * 0.4, tall ? H * 0.12 : H * 0.29, v.dpr); if (name) v.label(name, tall ? W / 2 : W * (face > 0 ? 0.24 : 0.78), tall && face > 0 ? H * 0.6 : 74 * K, 30 * K, '#ffe788'); }
+    for (const [, , , x, , face] of sides) { const trick = tricks[face > 0 ? 0 : 1]; if (trick) v.label(trick, tall ? W / 2 : x, foot(face) + (tall ? 17 : 20 * K), (tall ? 17 : 19) * K, '#ffe14a'); }
     const pop = v.calm ? 1 : 1 + 1.5 * (1 - ease((t - 0.25) * 4)); g.globalAlpha = v.calm ? 1 : ease((t - 0.25) * 6); v.label('VS', W / 2, H / 2, Math.min(130 * K, W * 0.24) * pop, '#ffe788'); g.globalAlpha = 1;
     v.label(heading, W / 2, 30 * K, 26 * K);
-    if (line && (t > 0.6 || v.calm)) {
-      const size = (tall ? 18 : 24) * K; g.font = `${textSize(size, v.dpr)}px ${FONT}`;
-      const words = line.split(' '), rows = [''], max = tall ? W * 0.62 : W * 0.32;
-      for (const w of words) { const next = (rows.at(-1) + ' ' + w).trim(); if (g.measureText(next).width > max) rows.push(w); else rows[rows.length - 1] = next; }
-      const bw = Math.max(...rows.map((r) => g.measureText(r).width)) + 32 * K, bh = rows.length * size * 1.3 + 22 * K, x = tall ? 14 : W * 0.75 - bw / 2, y = tall ? 50 : H * 0.1;
-      box(g, x - 3, y - 3, bw + 6, bh + 6, 3, '#1e1728'); box(g, x, y, bw, bh, 0, '#fffaf0');
-      rows.forEach((r, i) => v.label(r, x + bw / 2, y + 11 * K + size * 0.65 + i * size * 1.3, size, '#241627', 'center', null));
-    }
   }
 }

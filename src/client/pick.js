@@ -7,6 +7,7 @@ import { walker, drawCharacter, TALL } from './characters.js';
 import { HEAD, SIZE } from './pixels.js';
 import { Sprites } from './blocks.js';
 import { drawAbilities, deathRoll, onCursor, gooTile } from './abilities.js';
+import { drawPlate } from './nameplate.js';
 
 const INK = '#1e1728', ease = (p) => 1 - (1 - Math.max(0, Math.min(1, p))) ** 3;
 const SPIN = 380, LOCK = 800; // milliseconds
@@ -63,7 +64,7 @@ export class Picker {
     }
     // Their name lands with a thump.
     const f = v.calm ? 1 : Math.min(1, Math.max(0, (since - 90) / 170)), big = Math.min(box.w * 0.2, box.h * 0.22);
-    if (f > 0) { g.globalAlpha = f; g.save(); g.translate(cx, box.y + big * 0.52); g.rotate(-0.05); g.scale(1 + (1 - f) * 1.1, 1 + (1 - f) * 1.1); v.label(name, 0, 0, big * 0.8, look.frame[0], 'center', INK); g.restore(); g.globalAlpha = 1; }
+    if (f > 0) { g.globalAlpha = f; g.save(); g.translate(cx, box.y + big * 0.52); g.rotate(-0.05); g.scale(1 + (1 - f) * 1.1, 1 + (1 - f) * 1.1); drawPlate(g, this.id, 0, big * 0.9, box.w * 0.94, big * 1.75, dpr); g.restore(); g.globalAlpha = 1; }
   }
   shade(id, art) {
     if (!this.dim.has(art)) { if (this.dim.size > 60) this.dim.clear(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = art.width; c.height = art.height; g.drawImage(art, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#120c1e'; g.fillRect(0, 0, c.width, c.height); this.dim.set(art, c); }

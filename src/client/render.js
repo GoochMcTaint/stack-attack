@@ -80,7 +80,7 @@ export class Renderer {
     const W = this.canvas.clientWidth || 1, H = this.canvas.clientHeight || 1, i = this.insets;
     const dpr = Math.min(3, devicePixelRatio || 1);
     this.canvas.width = W * dpr; this.canvas.height = H * dpr;
-    this.dpr = dpr; this.W = W; this.H = H; document.documentElement.style.setProperty('--px', `${textStep((devicePixelRatio || 1) * uiScale())}px`); document.documentElement.style.setProperty('--ui', uiScale());
+    this.dpr = dpr; this.W = W; this.H = H; document.documentElement.style.setProperty('--px', `${textStep((devicePixelRatio || 1) * uiScale())}px`); document.documentElement.style.setProperty('--dot', `${1 / ((devicePixelRatio || 1) * uiScale())}px`); document.documentElement.style.setProperty('--ui', uiScale());
     const aw = W - i.left - i.right, ah = H - i.top - i.bottom;
     // Boards in the middle, a fighter outside each. k: how much bigger than a Steam Deck this screen is.
     const k = this.k = Math.max(0.6, Math.min(aw / 853, ah / 533)), above = 68 * k, below = 32 * k, mid = 16 * k, unit = 7 / 16; // unit: frame thickness in tiles

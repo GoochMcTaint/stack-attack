@@ -27,6 +27,7 @@ import { PICTURES, cleanPicture } from '../shared/pictures.js';
 import { pictureArt } from './pictures.js';
 import { Reveal } from './reveal.js';
 import { Cutscene } from './cutscene.js';
+import { nameplate as logo } from './nameplate.js';
 import { ART } from '../themes/art.js';
 import { ACTIVE } from '../themes/index.js';
 import { cleanProgress, battleDone, blitzDone, storyDone, bossOpen, bossBeaten, toward, describe, claim, collected } from '../shared/unlocks.js';
@@ -215,7 +216,7 @@ export function createApp() {
   }
   function paintPick() {
     const c = who(picker.id), a = abilityOf(c.id), s = $('pick').style; s.setProperty('--c', c.theme.frame[0]); s.setProperty('--e', c.theme.frame[1]);
-    $('pickBio').textContent = `${c.animal}. ${c.bio}`; $('pickAbility').textContent = a ? a.name : 'None'; $('pickAbout').textContent = a ? (choosing.foe ? a.against : a.about) : 'He never needed one. The stones do as he says.'; $('pickDemo').hidden = !a;
+    $('pickAbility').textContent = a ? a.name : 'None'; $('pickAbout').textContent = a ? (choosing.foe ? a.against : a.about) : 'Mossgrin has no special.'; $('pickDemo').hidden = !a;
     [...$('pickRow').children].forEach((b, i) => b.setAttribute('aria-pressed', i === picker.at)); if (app.screen === 'pick') fit(); // some descriptions are longer
   }
   function turned() { audio.play('swap', {}); audio.speak(picker.id); paintPick(); if (!view.calm) $('pickCard').animate?.([{ transform: `translateX(${picker.dir * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'steps(6)' }); }
@@ -387,7 +388,7 @@ export function createApp() {
   for (const id of Object.keys(POPS)) { $(id).dataset.more = ''; $(id).ariaExpanded = 'false'; $(id).onclick = () => popOut($(id), POPS[id]()); }
 
   // ---- Story and Adventure: walking  // ---- the story's scenes -------------------------------------------------
-  const { OPENINGS, HALFWAY, FACEOFF, BANTER, LAST_WORDS } = ART[ACTIVE], scene = new Cutscene($, stage, audio);
+  const { OPENINGS, HALFWAY, FACEOFF, LAST_WORDS } = ART[ACTIVE], scene = new Cutscene($, stage, audio);
   function act(what, then) { app.mode = 'menu'; app.match = null; audio.setSong('menu', 0); show('scene'); scene.play(what, { hero, wear }, () => swapTo(then)); $('sceneNext').focus({ preventScroll: true }); }
   $('sceneNext').onclick = () => scene.press(); $('sceneSkip').onclick = () => scene.stop();
   // What a beaten or victorious rival has to say for themselves.
@@ -395,14 +396,14 @@ export function createApp() {
 
   // ---- Story and Adventure: walking to the next battle -------------------
   const savedGame = () => (setup === 'run' ? cleanRun(load('adventure', null)) : load('campaign', null));
+  // A name as a logo, in the page rather than on the canvas.
+  function plate(el, id) { const art = logo(id), c = document.createElement('canvas'); c.width = art.width; c.height = art.height; c.getContext('2d').drawImage(art, 0, 0); c.style.setProperty('--w', art.width); c.style.setProperty('--h', art.height); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${who(id).name}, ${who(id).animal.toLowerCase()}`); el.replaceChildren(c); }
   function meet({ heading, rival, key, score, table, level, goals: targets }) {
     app.mode = 'menu'; app.match = null; audio.setSong('menu', 0);
-    const c = who(rival);
     $('ladderText').textContent = heading;
-    $('rivalName').textContent = `${c.name}, ${c.animal.toLowerCase()}`; $('rivalBio').textContent = rival === BOSS.id && level === 'hard' ? 'He can turn your blocks to stone. Try to move one to crack it free, then move it.' : c.bio; tellAbility($('rivalAbility'), rival, true);
+    plate($('rivalName'), rival); $('rivalTip').hidden = !(rival === BOSS.id && level === 'hard'); tellAbility($('rivalAbility'), rival, true);
     // Coming back to the same rival, after a loss or a break, there is nothing left to walk.
-    const banter = rival === BOSS.id ? null : BANTER[rival][hero];
-    journey = { hero, rival, wear, banter, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
+    journey = { hero, rival, wear, boss: rival === BOSS.id, at: performance.now() - (walkedTo === key ? 6000 : 0), steps: 0, met: walkedTo === key };
     $('runScore').textContent = `Score ${points(score)}`; $('runBest').textContent = best[table][level] > score ? `Best on ${title(level)} ${points(best[table][level])}` : '';
     $('runStars').replaceChildren(...(kind === 'run' && run.stars ? [pixelStar(), String(run.stars)] : [])); $('runGoals').replaceChildren(...targets.map((g, i) => { const s = document.createElement('span'); s.append(stars(i + 2), points(g)); return s; }));
     $('ladder').classList.toggle('boss', rival === BOSS.id); $('runPerks').replaceChildren(...(kind === 'run' ? perkChips() : []));
@@ -474,7 +475,7 @@ export function createApp() {
     current = { ...b, heading };
     const names = kind === 'local' ? ['Player 1', 'Player 2'] : [who(hero).name, who(b.rival).name];
     view.setStage([hero, b.rival], b.rival, [wear, []]);
-    splash = { wear, left: hero, right: b.rival, names, heading, line: kind === 'local' ? null : who(b.rival).line, tricks: b.blitz ? [] : [hero, b.rival].map((id) => abilityOf(id)?.name), at: performance.now(), said: false };
+    splash = { wear, left: hero, right: b.rival, names: kind === 'local' ? names : null, heading, tricks: b.blitz ? [] : [hero, b.rival].map((id) => abilityOf(id)?.name), at: performance.now(), said: false };
     app.mode = 'splash'; audio.setSong(null); show(null);
   }
   function beginBattle() {

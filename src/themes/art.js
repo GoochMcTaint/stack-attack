@@ -6,5 +6,6 @@ import * as endings from './jungle/endings.js';
 import * as props from './jungle/props.js';
 import * as mats from './jungle/mats.js';
 import * as story from './jungle/story.js';
+import * as names from './jungle/names.js';
 
-export const ART = { jungle: { ...sprites, ...blocks, ...scenes, ...endings, ...props, ...mats, ...story } };
+export const ART = { jungle: { ...sprites, ...blocks, ...scenes, ...endings, ...props, ...mats, ...story, ...names } };
