@@ -84,7 +84,7 @@ full the player sets the ability off (Q or C, Y on a controller). The meter cann
 | Pip | Sticky | 10 tiles in goo, 2 tries each to move |
 | Zuzu | Tricky | Their next power-up works for Zuzu instead |
 | Tango | Flap Flap | A 2-second scramble |
-| Boomer | Never Forget | Boomer's own next power-up has 3 uses |
+| Boomer | Never Forget | Boomer's own next power-up has 3 uses. Cannot be used again until they are spent |
 | Prisma | Chameleon | Colors change every half second for 5 seconds |
 | Snaps | Roll | Directions reversed for 4 seconds |
 | Jinx | ROAR | Selector stuck in place for 3 seconds |

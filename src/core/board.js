@@ -236,6 +236,7 @@ export class Board {
     else { this.launch = kind; this.events.push({ type: 'launch', kind }); }
     this.stats.used++;
     if (this.recall > 0 && --this.recall > 0) { this.events.push({ type: 'recall', left: this.recall }); return; }
+    this.rested();
     if (this.mods.encore && this.powerRng.int(100) < this.mods.encore) { this.events.push({ type: 'perk', id: 'encore' }); return; }
     this.held = null; this.feed();
   }
@@ -246,14 +247,17 @@ export class Board {
   }
 
   // ---- character abilities ------------------------------------------------
-  get ready() { return !!this.ability && this.charge >= C.ABILITY_COST[this.ability]; }
+  get ready() { return !!this.ability && this.charge >= C.ABILITY_COST[this.ability] && !this.resting; }
+  // Just used, or Never Forget still has uses left: it cannot be topped up to keep one power-up all game.
+  get resting() { return this.rest > 0 || this.recall > 0; }
   gain(n) { // one point short of full is as far as it gets while resting
     if (!this.ability || this.ready) return;
-    this.charge = Math.min(C.ABILITY_COST[this.ability] - (this.rest > 0 ? 1 : 0), this.charge + n);
+    this.charge = Math.min(C.ABILITY_COST[this.ability] - (this.resting ? 1 : 0), this.charge + n);
     if (this.ready) this.events.push({ type: 'ready', name: this.ability });
   }
+  rested() { if (this.ability && !this.resting && this.charge === C.ABILITY_COST[this.ability] - 1) this.gain(1); }
   charging() {
-    if (this.rest > 0 && --this.rest === 0 && this.charge === C.ABILITY_COST[this.ability] - 1) this.gain(1);
+    if (this.rest > 0 && --this.rest === 0) this.rested();
     if (this.tick % C.ABILITY_DRIP_TICKS === 0) this.gain(1);
   }
   useAbility() {

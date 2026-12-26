@@ -61,6 +61,12 @@ test('Never Forget: the next power-up works 3 times', () => {
   a.held = power('scramble'); for (let i = 0; i < 3; i++) { assert.equal(a.held, power('scramble')); run(m, 1, BTN.POWER); run(m, 1); } assert.equal(a.held, null); assert.equal(a.stats.used, 3);
   a.held = 0; run(m, 1, BTN.POWER); assert.equal(a.held, null);
 });
+test('Never Forget cannot be used again until all its uses are spent', () => {
+  const m = new Match(6, { abilities: ['forget', null] }), [a] = m.boards, full = C.ABILITY_COST.forget; run(m, C.COUNTDOWN_TICKS); a.charge = full; run(m, 1, BTN.SPECIAL); a.held = power('scramble'); a.rest = 0;
+  for (const left of [3, 2, 1]) { a.gain(1000); assert.equal(a.charge, full - 1); assert.ok(!a.ready); run(m, 1, BTN.SPECIAL); run(m, 1); assert.equal(a.recall, left); run(m, 1, BTN.POWER); if (left === 1) assert.ok(a.events.some((e) => e.type === 'ready')); run(m, 1); }
+  assert.equal(a.held, null); assert.ok(a.ready, 'the meter it kept filling is ready at once');
+  a.held = 0; run(m, 1, BTN.SPECIAL); assert.equal(a.recall, 3, 'an ordinary power-up can be topped up');
+});
 test('Chameleon: colors change every half second for 5 seconds', () => {
   const [m, b] = hit('chameleon'); let was = colors(b), changes = b.shift < C.SHIFT_TICKS ? 1 : 0; // the first may have come as it landed
   for (let i = 0; i < C.SHIFT_TICKS + 60; i++) { m.step(0, 0); if (b.events.some((e) => e.type === 'shift')) { changes++; const now = colors(b); assert.notEqual(now, was); was = now; } }
