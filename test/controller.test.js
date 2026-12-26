@@ -75,3 +75,13 @@ test('two players on one screen never move each other', () => {
   i.sit(['left', 'right']); i.press('key:KeyF', BTN.SWAP, i.seats[0]); assert.deepEqual([i.seatBits(0), i.seatBits(1)], [BTN.SWAP, 0]); i.release('key:KeyF'); assert.equal(i.seatBits(0), 0);
   assert.equal(i.seatKey(0, 'SPECIAL'), 'T'); i.sit(['keys', 0]); assert.equal(i.seatKey(0, 'SPECIAL'), 'Q'); assert.equal(i.seatKey(1, 'SPECIAL'), 'Y'); i.sit(null); pads = [];
 });
+
+test('devices without the standard layout: a D-pad on one axis, and axes that rest at one end', () => {
+  const raw = (id, axes, down = []) => ({ id, index: id === 'L' ? 0 : 1, mapping: '', connected: true, axes, buttons: Array.from({ length: 16 }, (_, k) => ({ pressed: down.includes(k), value: down.includes(k) ? 1 : 0 })) });
+  const ax = (x, y, hat = 9 / 7) => [x, y, 0, 0, 0, 0, 0, 0, 0, hat], i = new Input();
+  pads = [raw('L', ax(0, 0)), raw('R', ax(-1, -1))]; assert.equal(i.bits(), 0, 'the resting axis does not steer');
+  pads = [raw('L', ax(1, 0)), raw('R', ax(-1, -1))]; assert.equal(i.bits(), BTN.RIGHT, 'nor does it drown out the real stick');
+  for (const [hat, b] of [[-1, BTN.UP], [-3 / 7, BTN.RIGHT], [1 / 7, BTN.DOWN], [5 / 7, BTN.LEFT]]) { pads = [raw('L', ax(0, 0, hat)), raw('R', ax(-1, -1))]; assert.equal(i.bits(), b); }
+  pads = [raw('L', ax(0, 0, 0)), raw('R', ax(-1, -1), [0])]; assert.equal(i.bits(), BTN.SWAP, 'an unused axis at zero is no direction');
+  assert.deepEqual(i.found(), ['L', 'R']);
+});

@@ -104,6 +104,10 @@ rounds to the same steps with `--px`.
 
 While a controller is in use, mouse clicks do not count in a match: Steam can send one along with R2 or L2.
 
+Options > Controller says which controllers the game can see. If it finds none on Windows: started from Steam, Steam Input can hide
+the controller from Electron 27 and later (electron/electron#45989), so turn it off for the game. On a Legion Go, FPS mode has to be off
+and both halves attached, or it stops being one ordinary Xbox controller.
+
 Keyboard and controller defaults are at the top of `src/client/input.js`; players change both under Options. Controllers
 use the browsers' standard button numbers, so one layout covers Xbox, PlayStation and Nintendo pads and only the names shown differ:
 

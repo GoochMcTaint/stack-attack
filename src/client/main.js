@@ -755,10 +755,15 @@ export function createApp() {
   if (saved && Object.keys(DEFAULT_KEYS).every((a) => Array.isArray(saved[a]) && saved[a].length === 2)) input.setKeys(saved);
   const savedPad = upgradePad(load('pad', null)); if (goodPad(savedPad)) input.pad = { ...DEFAULT_PAD, ...savedPad };
   let tab = 'keys', listening = null; // { action, slot }: waiting for a new key or button
+  function padHint() {
+    const found = input.found();
+    if (!found) return 'This page is not allowed to read controllers. The downloaded game is.';
+    return found.length ? `Found: ${found.join(', ')}. Pick a button to change it.` : 'No controller found. Press any button on it. If you started the game from Steam, try turning Steam Input off for it.';
+  }
   function paintKeys(focus) {
     const pad = tab === 'pad', what = listening && ACTIONS.find((a) => a[0] === listening.action)[1].toLowerCase();
     $('keyHint').textContent = listening ? `Press a ${pad ? 'controller button' : 'key'} for ${what}. ${pad ? 'Esc or a tap cancels.' : 'Tap the button again to cancel.'}`
-      : !pad ? 'Pick a key to change it. Left click also swaps and right click rotates.' : input.connected ? 'Pick a button to change it. The left stick always moves.' : 'Connect a controller and press any button on it.';
+      : !pad ? 'Pick a key to change it. Left click also swaps and right click rotates.' : padHint();
     for (const b of all('[data-device]')) b.setAttribute('aria-pressed', b.dataset.device === tab);
     $('keys').className = tab;
     $('keys').replaceChildren(...ACTIONS.map(([action, name]) => {
@@ -1012,7 +1017,7 @@ export function createApp() {
   addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
   addEventListener('gamepadconnected', () => { input.readPad(); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key); });
-  addEventListener('gamepaddisconnected', (e) => { if (app.screen === 'join') standUp(e.gamepad?.index); if (device === 'pad' || app.mode === 'local') away(); });
+  addEventListener('gamepaddisconnected', (e) => { if (app.screen === 'join') standUp(e.gamepad?.index); if (app.screen === 'options' && !listening) paintKeys(document.activeElement?.dataset?.key); if (device === 'pad' || app.mode === 'local') away(); });
   // Menus always use the bottom button to choose and the right one to go back, whatever the game buttons are.
   function padMenus() {
     const { fresh: down, move: turn, any } = input.padPressed(), fresh = curtain.busy ? 0 : down, move = curtain.busy ? 0 : turn, hit = (i) => i !== null && fresh >> i & 1;

@@ -49,8 +49,18 @@ export const padFamily = (id = '') => (/054c|playstation|dual ?shock|dual ?sense
 export const padName = (i, family = 'xbox') => (i === null || i === undefined ? 'None' : PAD_NAMES[family][i] || `Button ${i + 1}`);
 export const goodPad = (p) => !!p && Object.keys(DEFAULT_PAD).every((a) => p[a] === null || (Number.isInteger(p[a]) && p[a] >= 0 && p[a] < 24));
 
+// Some devices do not use the standard layout: a Legion Go shows up as two of them with one half detached or FPS mode on.
+// On those the D-pad is one axis, the tenth, in eight steps clockwise from up, and an axis may rest at one end. So an
+// axis only counts as a stick once it has been seen near the middle.
+const HAT = [1 << 12, 1 << 12 | 1 << 15, 1 << 15, 1 << 15 | 1 << 13, 1 << 13, 1 << 13 | 1 << 14, 1 << 14, 1 << 14 | 1 << 12];
+const centered = new Map();
+function odd(pad) {
+  const key = `${pad.index}|${pad.id}`, seen = centered.get(key) || centered.set(key, [false, false]).get(key), at = ((pad.axes[9] ?? 9) + 1) * 3.5, k = Math.round(at);
+  const [x, y] = [0, 1].map((i) => { const v = pad.axes[i] ?? 0; seen[i] ||= Math.abs(v) < 0.3; return seen[i] ? v : 0; });
+  return { x, y, hat: Math.abs(at - k) < 0.1 ? HAT[k] || 0 : 0 };
+}
 function readOne(pad) {
-  let mask = 0; const [x = 0, y = 0] = pad.axes;
+  const { x = 0, y = 0, hat: mask0 } = pad.mapping === '' ? odd(pad) : { x: pad.axes[0], y: pad.axes[1], hat: 0 }; let mask = mask0;
   // Triggers are analog and rest a little above zero on worn pads, so they need a real pull.
   pad.buttons.forEach((b, i) => { if (i < 24 && (i === 6 || i === 7 ? b.value > 0.35 : b.pressed || b.value > 0.5)) mask |= 1 << i; });
   return { mask, x, y };
@@ -122,6 +132,8 @@ export class Input {
   }
   // What a button is called for one of the two players.
   seatKey(i, action) { const s = this.seats[i]; return s.kind === 'pad' ? padName(this.pad[action], padFamily(this.gamepad(s.pad)?.id)) : keyName(s.keys[action].find(Boolean)); }
+  // What the browser reports, for the Options page: the names of the controllers, or null if this page may not look.
+  found() { try { return [...navigator.getGamepads() || []].filter((p) => p && p.connected !== false).map((p) => p.id.replace(/\s*\(.*$/, '').trim() || 'Controller'); } catch { return null; } }
   gamepad(n) { try { return [...navigator.getGamepads?.() || []].find((p) => p && p.connected !== false && p.index === n); } catch { return null; } }
   seatPad(s) {
     const p = this.gamepad(s.pad); if (!p) return 0;
